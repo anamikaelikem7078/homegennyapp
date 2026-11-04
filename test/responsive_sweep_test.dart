@@ -98,6 +98,8 @@ import 'package:homegennyapp/features/staff/presentation/screens/notifications/n
 import 'package:homegennyapp/features/staff/presentation/screens/pipeline/staff_pipeline_screen.dart';
 import 'package:homegennyapp/features/staff/presentation/screens/profile/profile_screen.dart';
 import 'package:homegennyapp/features/staff/presentation/screens/profile/staff_profile_wizard_screen.dart';
+import 'package:homegennyapp/features/staff/presentation/screens/salary/advance_screens.dart';
+import 'package:homegennyapp/features/staff/presentation/screens/salary/partial_slip_screens.dart';
 import 'package:homegennyapp/features/staff/presentation/screens/salary/salary_screens.dart'
     as salary;
 import 'package:homegennyapp/features/staff/presentation/screens/salary/staff_payslip_screen.dart'
@@ -223,6 +225,9 @@ final _screens = <String, Widget Function()>{
   'StaffSalary': () => const salary.StaffSalaryScreen(),
   'StaffSalaryHistory': () => const salary.StaffSalaryHistoryScreen(),
   'StaffBankDetails': () => const salary.StaffBankDetailsScreen(),
+  'StaffAdvances': () => const StaffAdvancesScreen(),
+  'StaffAdvanceRequest': () => const StaffAdvanceRequestScreen(),
+  'StaffPartialSlip': () => const StaffPartialSlipScreen(),
   'StaffPayslip(id)': () => const salary.StaffPayslipScreen(payslipId: 'P1'),
   'StaffPayslip': () => const payslip.StaffPayslipScreen(),
   'StaffTaxDeclaration': () => const StaffTaxDeclarationScreen(),

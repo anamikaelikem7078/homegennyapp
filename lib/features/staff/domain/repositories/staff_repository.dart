@@ -44,6 +44,11 @@ abstract interface class StaffRepository {
   Future<Result<PayslipHistory>> getPayslipHistory();
   Future<Result<Payslip>> getPayslip(String ref);
   Future<Result<List<int>>> downloadPayslipPdf(String ref);
+  Future<Result<StaffAdvances>> getAdvances();
+  Future<Result<void>> requestAdvance({required double amount, required String reason, required int instalments});
+  /// [from] and [to] are YYYY-MM-DD, within one month.
+  Future<Result<PartialSlip>> getPartialSlip({required String from, required String to});
+  Future<Result<String>> getPartialSlipHtml({required String from, required String to});
   Future<Result<BankDetails>> getBankDetails();
   Future<Result<BankDetails>> updateBankDetails({
     required String accountHolderName,

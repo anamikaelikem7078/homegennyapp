@@ -493,15 +493,28 @@ abstract final class StaffDtoCodec {
   static List<SalaryPeriod> _decodeAwaitingApproval(List<dynamic>? json) => [
         for (final e in json ?? const [])
           if (e is Map<String, dynamic> && e['period_month'] is int && e['period_year'] is int)
-            SalaryPeriod(e['period_month'] as int, e['period_year'] as int),
+            SalaryPeriod(
+              e['period_month'] as int,
+              e['period_year'] as int,
+              incentive: _money(e['incentive']),
+              advanceRecovery: _money(e['advance_recovery'] ?? e['advanceRecovery']),
+            ),
       ];
 
+  /// A money field: a number, or a number sent as a string.
+  static double _money(Object? v) =>
+      v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
+
   /// Decodes one `salary`-shaped object — shared by GET /staff/salary's
-  /// `salary` field and each row of GET /staff/payslips, which are
-  /// identical in shape (snake_case wire fields: period_month, period_year,
-  /// pending_houses, days_worked, gross_salary, esic_employee, pf_employee,
-  /// total_deductions, arrears, arrears_note, net_salary, status, houses[]).
-  /// total_deductions is ESIC + PF only; net_salary already includes arrears.
+  /// `salary` field and each row of GET /staff/payslips. /staff/salary is
+  /// snake_case (period_month, period_year, pending_houses, days_worked,
+  /// gross_salary, esic_employee, pf_employee, total_deductions, arrears,
+  /// arrears_note, incentive, incentive_note, advance_recovery,
+  /// advance_recovery_note, net_salary, status, houses[]). The API notes
+  /// disagree on whether /staff/payslips is camelCase, so both are read.
+  /// total_deductions does not include advance_recovery; net_salary already
+  /// includes arrears, incentive and advance_recovery, so it is never worked
+  /// out here.
   static ({
     String month,
     String ref,
@@ -514,30 +527,95 @@ abstract final class StaffDtoCodec {
     Map<String, double> deductionBreakdown,
     double arrears,
     String? arrearsNote,
+    double incentive,
+    String? incentiveNote,
+    double incentiveEsic,
+    double advanceRecovery,
+    String? advanceRecoveryNote,
     int pendingHouses,
   }) _decodeSalaryObject(Map<String, dynamic> json) {
     final month = json['period_month'] as int? ?? json['periodMonth'] as int?;
     final year = json['period_year'] as int? ?? json['periodYear'] as int?;
-    final esic = (json['esic_employee'] as num?)?.toDouble();
-    final pf = (json['pf_employee'] as num?)?.toDouble();
+    final esic = (json['esic_employee'] ?? json['esicEmployee']) as num?;
+    final pf = (json['pf_employee'] ?? json['pfEmployee']) as num?;
     return (
       month: _periodLabel(month, year),
       ref: '${month ?? ''}-${year ?? ''}',
-      gross: CurrencyFormatter.inr(((json['gross_salary'] as num?) ?? 0).toDouble()),
-      deductions: CurrencyFormatter.inr(((json['total_deductions'] as num?) ?? 0).toDouble()),
-      net: CurrencyFormatter.inr(((json['net_salary'] as num?) ?? 0).toDouble()),
+      gross: CurrencyFormatter.inr(_money(json['gross_salary'] ?? json['grossSalary'])),
+      deductions: CurrencyFormatter.inr(_money(json['total_deductions'] ?? json['totalDeductions'])),
+      net: CurrencyFormatter.inr(_money(json['net_salary'] ?? json['netSalary'])),
       status: json['status'] as String? ?? '',
       houses: _decodeHouses(json['houses'] as List<dynamic>?),
-      presentDays: json['days_worked'] as int?,
+      presentDays: (json['days_worked'] ?? json['daysWorked']) as int?,
       deductionBreakdown: {
-        if (esic != null) 'esic': esic,
-        if (pf != null) 'pf': pf,
+        if (esic != null) 'esic': esic.toDouble(),
+        if (pf != null) 'pf': pf.toDouble(),
       },
-      arrears: ((json['arrears'] as num?) ?? 0).toDouble(),
-      arrearsNote: json['arrears_note'] as String?,
-      pendingHouses: (json['pending_houses'] as num?)?.toInt() ?? 0,
+      arrears: _money(json['arrears']),
+      arrearsNote: (json['arrears_note'] ?? json['arrearsNote']) as String?,
+      incentive: _money(json['incentive']),
+      incentiveNote: (json['incentive_note'] ?? json['incentiveNote']) as String?,
+      incentiveEsic: _money(json['incentive_esic'] ?? json['incentiveEsic']),
+      advanceRecovery: _money(json['advance_recovery'] ?? json['advanceRecovery']),
+      advanceRecoveryNote: (json['advance_recovery_note'] ?? json['advanceRecoveryNote']) as String?,
+      pendingHouses: ((json['pending_houses'] ?? json['pendingHouses']) as num?)?.toInt() ?? 0,
     );
   }
+
+  // ── Advances ── (GET /me/advances — `{items, balance, can_request,
+  // max_amount}`)
+  static StaffAdvances decodeAdvances(Map<String, dynamic> json) => StaffAdvances(
+        items: decodeList(json['items'] as List<dynamic>? ?? [], decodeAdvance),
+        balance: _money(json['balance']),
+        canRequest: json['can_request'] as bool? ?? false,
+        maxAmount: _money(json['max_amount']),
+      );
+
+  static StaffAdvance decodeAdvance(Map<String, dynamic> json) => StaffAdvance(
+        id: '${json['id'] ?? ''}',
+        amount: _money(json['amount']),
+        status: json['status'] as String? ?? '',
+        reason: json['reason'] as String?,
+        instalments: (json['instalments'] as num?)?.toInt() ?? 1,
+        capExempt: json['cap_exempt'] as bool? ?? false,
+        recovered: _money(json['recovered']),
+        leftToRecover: _money(json['left_to_recover']),
+        writtenOff: _money(json['written_off']),
+        paidAt: json['paid_at'] as String?,
+        payoutMode: json['payout_mode'] as String?,
+        payoutRef: json['payout_ref'] as String?,
+        closeReason: json['close_reason'] as String?,
+        createdAt: json['created_at'] as String?,
+      );
+
+  // ── Partial slip ── (GET /me/partial-slip)
+  static PartialSlip decodePartialSlip(Map<String, dynamic> json) {
+    final staff = json['staff'] as Map<String, dynamic>? ?? const {};
+    return PartialSlip(
+      staffName: staff['name'] as String? ?? '',
+      staffCode: staff['code'] as String? ?? '',
+      designation: staff['designation'] as String? ?? '',
+      from: json['from'] as String? ?? '',
+      to: json['to'] as String? ?? '',
+      periodLabel: json['period_label'] as String? ?? '',
+      lines: decodeList(json['lines'] as List<dynamic>? ?? [], _decodePartialSlipLine),
+      grossSalary: _money(json['gross_salary']),
+      esicEmployee: _money(json['esic_employee']),
+      pfEmployee: _money(json['pf_employee']),
+      netSalary: _money(json['net_salary']),
+      alreadyPaidEarly: _money(json['already_paid_early']),
+      advanceBalance: _money(json['advance_balance']),
+    );
+  }
+
+  static PartialSlipLine _decodePartialSlipLine(Map<String, dynamic> json) => PartialSlipLine(
+        clientName: json['client_name'] as String? ?? '',
+        worked: json['worked'] as String? ?? '',
+        gross: _money(json['gross']),
+        esic: _money(json['esic']),
+        pf: _money(json['pf']),
+        net: _money(json['net']),
+      );
 
   // ── Salary summary ── (matches GET /staff/salary exactly — `{"salary":
   // {...}, "awaiting_approval": [...]}` normally, or `{"salary": null,
@@ -570,6 +648,10 @@ abstract final class StaffDtoCodec {
       ref: s.ref,
       arrears: s.arrears,
       arrearsNote: s.arrearsNote,
+      incentive: s.incentive,
+      incentiveNote: s.incentiveNote,
+      advanceRecovery: s.advanceRecovery,
+      advanceRecoveryNote: s.advanceRecoveryNote,
       pendingHouses: s.pendingHouses,
       awaitingApproval: awaiting,
     );
@@ -602,6 +684,11 @@ abstract final class StaffDtoCodec {
       presentDays: s.presentDays,
       arrears: s.arrears,
       arrearsNote: s.arrearsNote,
+      incentive: s.incentive,
+      incentiveNote: s.incentiveNote,
+      incentiveEsic: s.incentiveEsic,
+      advanceRecovery: s.advanceRecovery,
+      advanceRecoveryNote: s.advanceRecoveryNote,
       pendingHouses: s.pendingHouses,
     );
   }

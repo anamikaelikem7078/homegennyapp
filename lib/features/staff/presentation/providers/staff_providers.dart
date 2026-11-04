@@ -203,6 +203,35 @@ final staffPayslipProvider =
   );
 });
 
+final staffAdvancesProvider = FutureProvider.autoDispose<StaffAdvances>((ref) async {
+  final result = await ref.watch(staffRepositoryProvider).getAdvances();
+  return result.fold(
+    onSuccess: (data) => data,
+    onError: (f) => throw Exception(f.message),
+  );
+});
+
+/// A partial slip for a date range, YYYY-MM-DD.
+typedef PartialSlipRange = ({String from, String to});
+
+final staffPartialSlipProvider =
+    FutureProvider.autoDispose.family<PartialSlip, PartialSlipRange>((ref, range) async {
+  final result = await ref.watch(staffRepositoryProvider).getPartialSlip(from: range.from, to: range.to);
+  return result.fold(
+    onSuccess: (data) => data,
+    onError: (f) => throw Exception(f.message),
+  );
+});
+
+final staffPartialSlipHtmlProvider =
+    FutureProvider.autoDispose.family<String, PartialSlipRange>((ref, range) async {
+  final result = await ref.watch(staffRepositoryProvider).getPartialSlipHtml(from: range.from, to: range.to);
+  return result.fold(
+    onSuccess: (data) => data,
+    onError: (f) => throw Exception(f.message),
+  );
+});
+
 final staffBankDetailsProvider = FutureProvider<BankDetails>((ref) async {
   final result = await ref.watch(staffRepositoryProvider).getBankDetails();
   return result.fold(

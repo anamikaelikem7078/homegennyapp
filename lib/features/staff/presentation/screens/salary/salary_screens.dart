@@ -63,54 +63,70 @@ class _AwaitingTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final extras = [
+      if (period.incentive > 0) 'Incentive ${CurrencyFormatter.inr(period.incentive)}',
+      if (period.advanceRecovery > 0) 'Advance recovered ${CurrencyFormatter.inr(period.advanceRecovery)}',
+    ];
     return DsListCard(
       icon: Icons.hourglass_top_rounded,
       iconColor: AppColors.warning,
       title: '${period.monthName} salary — being checked by Finance',
-      subtitle: '${period.label} · the slip appears once it is approved',
+      subtitle: extras.isEmpty
+          ? '${period.label} · the slip appears once it is approved'
+          : '${period.label} · ${extras.join(' · ')}',
     );
   }
 }
 
-/// The "Arrears" line, with the server's reason under it. Arrears are
-/// already inside the net amount.
-class _ArrearsCard extends StatelessWidget {
-  const _ArrearsCard({required this.amount, this.note});
+/// A money line that is not the wages for the month (arrears, incentive,
+/// advance recovered), with the server's reason under it. It is already
+/// inside the net amount.
+class _ExtraPayCard extends StatelessWidget {
+  const _ExtraPayCard({required this.title, required this.amount, this.note, this.takenOff = false});
+  final String title;
   final double amount;
   final String? note;
+  final bool takenOff;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: dsCardDecoration(),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const DsIconTile(Icons.add_circle_rounded, size: 40),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Arrears',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.lightTextPrimary),
-                ),
-                if (note != null && note!.isNotEmpty)
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: dsCardDecoration(),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DsIconTile(takenOff ? Icons.remove_circle_rounded : Icons.add_circle_rounded, size: 40),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    note!,
-                    style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: AppColors.lightTextSecondary),
+                    title,
+                    style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.lightTextPrimary),
                   ),
-              ],
+                  if (note != null && note!.isNotEmpty)
+                    Text(
+                      note!,
+                      style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: AppColors.lightTextSecondary),
+                    ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            '+ ${CurrencyFormatter.inr(amount)}',
-            style: GoogleFonts.plusJakartaSans(fontSize: 14.5, fontWeight: FontWeight.w800, color: AppColors.success),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Text(
+              '${takenOff ? '-' : '+'} ${CurrencyFormatter.inr(amount)}',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w800,
+                color: takenOff ? AppColors.error : AppColors.success,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -215,6 +231,20 @@ class StaffSalaryScreen extends ConsumerWidget {
       ),
       DsListCard(
         margin: EdgeInsets.zero,
+        icon: Icons.account_balance_wallet_rounded,
+        title: 'Advance',
+        subtitle: 'Ask for an advance on your salary',
+        onTap: () => context.push(StaffRoutes.advances),
+      ),
+      DsListCard(
+        margin: EdgeInsets.zero,
+        icon: Icons.date_range_rounded,
+        title: 'Slip for some days',
+        subtitle: 'See your salary for part of a month',
+        onTap: () => context.push(StaffRoutes.partialSlip),
+      ),
+      DsListCard(
+        margin: EdgeInsets.zero,
         icon: Icons.account_balance_rounded,
         title: 'Bank details',
         subtitle: 'Your salary deposit account',
@@ -314,8 +344,28 @@ class StaffSalaryScreen extends ConsumerWidget {
                       icon: Icons.add_circle_rounded,
                     ),
                   ],
+                  if (s.incentive > 0) ...[
+                    const SizedBox(height: 14),
+                    _BarRow(
+                      label: 'Incentive',
+                      value: CurrencyFormatter.inr(s.incentive),
+                      fraction: gross == 0 ? 0 : s.incentive / gross,
+                      color: AppColors.primary,
+                      icon: Icons.add_circle_rounded,
+                    ),
+                  ],
+                  if (s.advanceRecovery > 0) ...[
+                    const SizedBox(height: 14),
+                    _BarRow(
+                      label: 'Advance recovered',
+                      value: CurrencyFormatter.inr(s.advanceRecovery),
+                      fraction: gross == 0 ? 0 : s.advanceRecovery / gross,
+                      color: AppColors.error,
+                      icon: Icons.remove_circle_rounded,
+                    ),
+                  ],
                   const SizedBox(height: 14),
-                  // net = gross − deductions + arrears
+                  // The server's figure — it already includes every line above.
                   _BarRow(
                     label: 'Net pay',
                     value: s.net,
@@ -326,10 +376,10 @@ class StaffSalaryScreen extends ConsumerWidget {
                 ],
               ),
             ),
-            if (s.arrears > 0) ...[
-              const SizedBox(height: 12),
-              _ArrearsCard(amount: s.arrears, note: s.arrearsNote),
-            ],
+            if (s.arrears > 0) _ExtraPayCard(title: 'Arrears', amount: s.arrears, note: s.arrearsNote),
+            if (s.incentive > 0) _ExtraPayCard(title: 'Incentive', amount: s.incentive, note: s.incentiveNote),
+            if (s.advanceRecovery > 0)
+              _ExtraPayCard(title: 'Advance recovered', amount: s.advanceRecovery, note: s.advanceRecoveryNote, takenOff: true),
             if (s.houses.isNotEmpty) ...[
               DsSection('Earned from', trailing: DsPill('${s.houses.length}')),
               for (final h in s.houses) _HouseTile(house: h),
@@ -449,10 +499,18 @@ class StaffPayslipScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            if (p.arrears > 0) ...[
-              const SizedBox(height: 12),
-              _ArrearsCard(amount: p.arrears, note: p.arrearsNote),
-            ],
+            if (p.arrears > 0) _ExtraPayCard(title: 'Arrears', amount: p.arrears, note: p.arrearsNote),
+            if (p.incentive > 0)
+              _ExtraPayCard(
+                title: 'Incentive',
+                amount: p.incentive,
+                note: [
+                  if (p.incentiveNote != null && p.incentiveNote!.isNotEmpty) p.incentiveNote!,
+                  if (p.incentiveEsic > 0) 'ESIC on this: ${CurrencyFormatter.inr(p.incentiveEsic)}',
+                ].join(' · '),
+              ),
+            if (p.advanceRecovery > 0)
+              _ExtraPayCard(title: 'Advance recovered', amount: p.advanceRecovery, note: p.advanceRecoveryNote, takenOff: true),
             if (deductionRows.isNotEmpty) ...[
               DsSection('Deductions', trailing: DsPill(p.deductionsAmount, color: AppColors.error)),
               DsInfoCard(
@@ -483,6 +541,14 @@ class StaffPayslipScreen extends ConsumerWidget {
                   if (p.arrears > 0) ...[
                     const SizedBox(height: 8),
                     _summaryRow('Arrears', '+ ${CurrencyFormatter.inr(p.arrears)}', color: AppColors.success),
+                  ],
+                  if (p.incentive > 0) ...[
+                    const SizedBox(height: 8),
+                    _summaryRow('Incentive', '+ ${CurrencyFormatter.inr(p.incentive)}', color: AppColors.success),
+                  ],
+                  if (p.advanceRecovery > 0) ...[
+                    const SizedBox(height: 8),
+                    _summaryRow('Advance recovered', '- ${CurrencyFormatter.inr(p.advanceRecovery)}', color: AppColors.error),
                   ],
                   const Divider(height: 22, color: AppColors.lightBorder),
                   _summaryRow('Net payable', p.amount, bold: true, color: AppColors.success),

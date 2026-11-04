@@ -142,6 +142,39 @@ class StaffRemoteDataSource extends BaseRemoteDataSource {
     );
   }
 
+  Future<StaffAdvances> getAdvances() async {
+    final json = await getJson(ApiConstants.meAdvances);
+    return StaffDtoCodec.decodeAdvances(json);
+  }
+
+  /// POST /me/advances. A 400 (over the limit, one already open, no salary
+  /// on record) surfaces the server's message via the normal error path.
+  Future<void> requestAdvance({
+    required double amount,
+    required String reason,
+    required int instalments,
+  }) async {
+    await postJson(
+      ApiConstants.meAdvances,
+      data: {'amount': amount, 'reason': reason, 'instalments': instalments},
+    );
+  }
+
+  /// GET /me/partial-slip. [from] and [to] are YYYY-MM-DD.
+  Future<PartialSlip> getPartialSlip({required String from, required String to}) async {
+    final json = await getJson(
+      ApiConstants.mePartialSlip,
+      queryParameters: {'from': from, 'to': to},
+    );
+    return StaffDtoCodec.decodePartialSlip(json);
+  }
+
+  /// GET /me/partial-slip/print — the A4 slip as HTML.
+  Future<String> getPartialSlipHtml({required String from, required String to}) => getText(
+        ApiConstants.mePartialSlipPrint,
+        queryParameters: {'from': from, 'to': to},
+      );
+
   Future<BankDetails> getBankAccount() async {
     final json = await getJson(ApiConstants.staffBankAccount);
     return StaffDtoCodec.decodeBankDetails(json);
@@ -553,6 +586,13 @@ class StaffDummyDataSource {
   Future<PayslipHistory> getPayslipHistory() => _api.getPayslipHistory();
   Future<Payslip> getPayslip(String id) => _api.getPayslip(id);
   Future<List<int>> downloadPayslipPdf(String ref) => _api.downloadPayslipPdf(ref);
+  Future<StaffAdvances> getAdvances() => _api.getAdvances();
+  Future<void> requestAdvance({required double amount, required String reason, required int instalments}) =>
+      _api.requestAdvance(amount: amount, reason: reason, instalments: instalments);
+  Future<PartialSlip> getPartialSlip({required String from, required String to}) =>
+      _api.getPartialSlip(from: from, to: to);
+  Future<String> getPartialSlipHtml({required String from, required String to}) =>
+      _api.getPartialSlipHtml(from: from, to: to);
   Future<BankDetails> getBankDetails() => _api.getBankDetails();
   Future<List<StaffNotification>> getNotifications() => _api.getNotifications();
   Future<void> markNotificationRead(String id) => _api.markNotificationRead(id);

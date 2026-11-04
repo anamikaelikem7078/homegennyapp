@@ -336,6 +336,31 @@ class StaffRepositoryImpl implements StaffRepository {
       );
 
   @override
+  Future<Result<StaffAdvances>> getAdvances() => _executor.fetch(
+        remote: _remote.getAdvances,
+        dummy: _dummy.getAdvances,
+      );
+
+  @override
+  Future<Result<void>> requestAdvance({required double amount, required String reason, required int instalments}) =>
+      _executor.mutateVoid(
+        remote: () => _remote.requestAdvance(amount: amount, reason: reason, instalments: instalments),
+        dummy: () => _dummy.requestAdvance(amount: amount, reason: reason, instalments: instalments),
+      );
+
+  @override
+  Future<Result<PartialSlip>> getPartialSlip({required String from, required String to}) => _executor.fetch(
+        remote: () => _remote.getPartialSlip(from: from, to: to),
+        dummy: () => _dummy.getPartialSlip(from: from, to: to),
+      );
+
+  @override
+  Future<Result<String>> getPartialSlipHtml({required String from, required String to}) => _executor.fetch(
+        remote: () => _remote.getPartialSlipHtml(from: from, to: to),
+        dummy: () => _dummy.getPartialSlipHtml(from: from, to: to),
+      );
+
+  @override
   Future<Result<BankDetails>> getBankDetails() => _executor.fetch(
         remote: _remote.getBankAccount,
         dummy: _dummy.getBankDetails,

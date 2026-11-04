@@ -61,6 +61,11 @@ abstract final class StaffRoutes {
   static const String salaryHistory = '/staff/salary/history';
   static const String bankDetails = '/staff/salary/bank';
   static const String taxDeclaration = '/staff/salary/tax';
+  static const String advances = '/staff/salary/advance';
+  static const String advanceRequest = '/staff/salary/advance/request';
+  static const String partialSlip = '/staff/salary/partial-slip';
+  /// [from] and [to] are YYYY-MM-DD.
+  static String partialSlipPrint(String from, String to) => '$partialSlip/print?from=$from&to=$to';
 
   // Daily care (caretaker)
   static const String careToday = '/staff/care/today';

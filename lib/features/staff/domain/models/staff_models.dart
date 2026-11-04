@@ -512,10 +512,15 @@ class SalaryHouse {
 /// and GET /staff/payslips (`{period_month, period_year}`), or the month a
 /// "Salary slip ready" notification points at.
 class SalaryPeriod {
-  const SalaryPeriod(this.month, this.year);
+  const SalaryPeriod(this.month, this.year, {this.incentive = 0, this.advanceRecovery = 0});
 
   final int month;
   final int year;
+  /// Incentive for a month still being checked, ₹. Not part of the identity
+  /// of the period.
+  final double incentive;
+  /// Advance to be recovered from a month still being checked, ₹.
+  final double advanceRecovery;
 
   static const _monthNames = [
     '', 'January', 'February', 'March', 'April', 'May', 'June',
@@ -554,6 +559,10 @@ class SalarySummary {
     this.emptyMessage,
     this.arrears = 0,
     this.arrearsNote,
+    this.incentive = 0,
+    this.incentiveNote,
+    this.advanceRecovery = 0,
+    this.advanceRecoveryNote,
     this.pendingHouses = 0,
     this.awaitingApproval = const [],
   });
@@ -561,9 +570,11 @@ class SalarySummary {
   final bool hasPayslips;
   final String month;
   final String gross;
-  /// ESIC + PF only.
+  /// ESIC (including ESIC on an incentive) + PF. Does not include
+  /// [advanceRecovery].
   final String deductions;
-  /// gross − deductions + [arrears].
+  /// As the server sent it. Already includes [arrears], [incentive] and
+  /// [advanceRecovery]: never work it out from the other figures.
   final String net;
   final String status;
   final List<SalaryHouse> houses;
@@ -578,6 +589,12 @@ class SalarySummary {
   /// Money owed from a corrected earlier invoice, ₹ — already inside [net].
   final double arrears;
   final String? arrearsNote;
+  /// ₹, already added to [net].
+  final double incentive;
+  final String? incentiveNote;
+  /// ₹, already taken off [net].
+  final double advanceRecovery;
+  final String? advanceRecoveryNote;
   /// How many of this month's clients Finance hasn't approved yet.
   final int pendingHouses;
   /// Months Finance is still checking — not payslips yet.
@@ -610,19 +627,33 @@ class Payslip {
     this.presentDays,
     this.arrears = 0,
     this.arrearsNote,
+    this.incentive = 0,
+    this.incentiveNote,
+    this.incentiveEsic = 0,
+    this.advanceRecovery = 0,
+    this.advanceRecoveryNote,
     this.pendingHouses = 0,
   });
 
   final String ref;
   final String month;
-  /// Net pay, formatted — gross − deductions + [arrears].
+  /// Net pay as the server sent it. Already includes [arrears], [incentive]
+  /// and [advanceRecovery]: never work it out from the other figures.
   final String amount;
   final String grossAmount;
-  /// ESIC + PF only.
+  /// ESIC + PF. Does not include [advanceRecovery].
   final String deductionsAmount;
   /// Money owed from a corrected earlier invoice, ₹ — already inside [amount].
   final double arrears;
   final String? arrearsNote;
+  /// ₹, already added to [amount].
+  final double incentive;
+  final String? incentiveNote;
+  /// ESIC charged on [incentive], ₹. Shown for information only.
+  final double incentiveEsic;
+  /// ₹, already taken off [amount].
+  final double advanceRecovery;
+  final String? advanceRecoveryNote;
   /// How many of this month's clients Finance hasn't approved yet.
   final int pendingHouses;
   /// Raw deduction line items (e.g. {"esic": 2.96, "pf": 47.38}) for the
@@ -631,6 +662,115 @@ class Payslip {
   final String status;
   final List<SalaryHouse> houses;
   final int? presentDays;
+}
+
+/// One entry of GET /me/advances `items`.
+class StaffAdvance {
+  const StaffAdvance({
+    required this.id,
+    required this.amount,
+    required this.status,
+    this.reason,
+    this.instalments = 1,
+    this.capExempt = false,
+    this.recovered = 0,
+    this.leftToRecover = 0,
+    this.writtenOff = 0,
+    this.paidAt,
+    this.payoutMode,
+    this.payoutRef,
+    this.closeReason,
+    this.createdAt,
+  });
+
+  final String id;
+  final double amount;
+  /// PENDING, APPROVED, PAID, REJECTED or CANCELLED.
+  final String status;
+  final String? reason;
+  final int instalments;
+  /// Earned wages paid early, created by Finance from a partial slip — not
+  /// an advance the staff member asked for.
+  final bool capExempt;
+  final double recovered;
+  final double leftToRecover;
+  final double writtenOff;
+  final String? paidAt;
+  final String? payoutMode;
+  final String? payoutRef;
+  final String? closeReason;
+  final String? createdAt;
+}
+
+/// GET /me/advances.
+class StaffAdvances {
+  const StaffAdvances({
+    this.items = const [],
+    this.balance = 0,
+    this.canRequest = false,
+    this.maxAmount = 0,
+  });
+
+  final List<StaffAdvance> items;
+  /// Still to be recovered from salary, ₹.
+  final double balance;
+  /// False while an advance is open.
+  final bool canRequest;
+  /// The most that can be asked for, ₹.
+  final double maxAmount;
+}
+
+/// One house of a partial slip (`lines[]` in GET /me/partial-slip).
+class PartialSlipLine {
+  const PartialSlipLine({
+    required this.clientName,
+    required this.worked,
+    required this.gross,
+    required this.esic,
+    required this.pf,
+    required this.net,
+  });
+
+  final String clientName;
+  /// "15 of 30 days", "4 duties", "12 hours".
+  final String worked;
+  final double gross;
+  final double esic;
+  final double pf;
+  final double net;
+}
+
+/// GET /me/partial-slip — a statement for part of a month, not a payment.
+class PartialSlip {
+  const PartialSlip({
+    required this.staffName,
+    required this.staffCode,
+    required this.designation,
+    required this.from,
+    required this.to,
+    required this.periodLabel,
+    required this.grossSalary,
+    required this.esicEmployee,
+    required this.pfEmployee,
+    required this.netSalary,
+    this.lines = const [],
+    this.alreadyPaidEarly = 0,
+    this.advanceBalance = 0,
+  });
+
+  final String staffName;
+  final String staffCode;
+  final String designation;
+  final String from;
+  final String to;
+  final String periodLabel;
+  final List<PartialSlipLine> lines;
+  final double grossSalary;
+  final double esicEmployee;
+  final double pfEmployee;
+  final double netSalary;
+  final double alreadyPaidEarly;
+  final double advanceBalance;
 }
 
 /// Bank details model — matches GET /staff/bank-account's `bankAccount`

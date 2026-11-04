@@ -572,6 +572,56 @@ class StaffDummyApi {
         'Offline demo copy — connect to the network for the real PDF.'.codeUnits,
       );
 
+  Future<StaffAdvances> getAdvances() => _simulate(
+        const StaffAdvances(
+          balance: 2000,
+          canRequest: false,
+          maxAmount: 14000,
+          items: [
+            StaffAdvance(
+              id: 'adv-1',
+              amount: 5000,
+              status: 'PAID',
+              reason: 'School fees',
+              instalments: 3,
+              recovered: 3000,
+              leftToRecover: 2000,
+              paidAt: '2024-05-10',
+              payoutMode: 'UPI',
+              payoutRef: 'DEMO123',
+              createdAt: '2024-05-08',
+            ),
+          ],
+        ),
+      );
+
+  Future<void> requestAdvance({required double amount, required String reason, required int instalments}) =>
+      _simulate(null);
+
+  Future<PartialSlip> getPartialSlip({required String from, required String to}) => _simulate(
+        PartialSlip(
+          staffName: 'Rajesh Kumar',
+          staffCode: 'staff001',
+          designation: 'Caregiver',
+          from: from,
+          to: to,
+          periodLabel: '$from to $to',
+          lines: const [
+            PartialSlipLine(clientName: 'Mr. A', worked: '15 of 30 days', gross: 14000, esic: 105, pf: 900, net: 12995),
+          ],
+          grossSalary: 14000,
+          esicEmployee: 105,
+          pfEmployee: 900,
+          netSalary: 12995,
+          advanceBalance: 2000,
+        ),
+      );
+
+  Future<String> getPartialSlipHtml({required String from, required String to}) => _simulate(
+        '<html><body><h1>Partial salary slip</h1><p>$from to $to</p><p>Offline demo copy — '
+        'connect to the network for the real document.</p></body></html>',
+      );
+
   BankDetails get _bankDetails => const BankDetails(
         accountHolderName: 'Rajesh Kumar',
         accountNumberMasked: '****4567',

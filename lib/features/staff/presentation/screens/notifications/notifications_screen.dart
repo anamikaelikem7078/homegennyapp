@@ -76,7 +76,9 @@ class StaffNotificationsScreen extends ConsumerWidget {
                   message: list[i].message,
                   time: list[i].time,
                   isRead: list[i].isRead,
-                  icon: _salaryTitles.contains(list[i].title) ? Icons.payments_rounded : _iconFor(list[i].type),
+                  icon: _salaryTitles.contains(list[i].title) || _isAdvance(list[i].type, list[i].data)
+                      ? Icons.payments_rounded
+                      : _iconFor(list[i].type),
                   onTap: () {
                     ref.read(staffRepositoryProvider).markNotificationRead(list[i].id);
                     ref.invalidate(staffNotificationsProvider);
@@ -123,6 +125,12 @@ class StaffNotificationsScreen extends ConsumerWidget {
     return m == null ? null : SalaryPeriod(int.parse(m.group(1)!), int.parse(m.group(2)!));
   }
 
+  /// Finance paid an advance, or the request was refused or cancelled.
+  static bool _isAdvance(String type, Map<String, dynamic>? data) {
+    const templates = {'ADVANCE_PAID', 'ADVANCE_CLOSED'};
+    return templates.contains(type) || templates.contains(data?['template']);
+  }
+
   IconData _iconFor(String type) => switch (type) {
         'document' => Icons.folder_rounded,
         'training' => Icons.school_rounded,
@@ -138,6 +146,10 @@ class StaffNotificationsScreen extends ConsumerWidget {
     // RM resolved a day the client disputed.
     if (type == 'ATTENDANCE_RESOLVED' || data?['template'] == 'ATTENDANCE_RESOLVED') {
       context.push(StaffRoutes.attendanceHistory);
+      return;
+    }
+    if (_isAdvance(type, data)) {
+      context.push(StaffRoutes.advances);
       return;
     }
     switch (type) {

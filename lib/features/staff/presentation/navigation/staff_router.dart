@@ -21,6 +21,8 @@ import '../screens/home/staff_home_screen.dart';
 import '../screens/notifications/notifications_screen.dart';
 import '../screens/pipeline/staff_pipeline_screen.dart';
 import '../screens/profile/profile_screen.dart';
+import '../screens/salary/advance_screens.dart';
+import '../screens/salary/partial_slip_screens.dart';
 import '../screens/salary/salary_screens.dart';
 import '../screens/salary/tax_declaration_screen.dart';
 import '../screens/settings/settings_screens.dart';
@@ -283,6 +285,29 @@ List<RouteBase> get staffRoutes => [
           GoRoute(
             path: 'tax',
             builder: (_, __) => const StaffTaxDeclarationScreen(),
+          ),
+          GoRoute(
+            path: 'advance',
+            builder: (_, __) => const StaffAdvancesScreen(),
+            routes: [
+              GoRoute(
+                path: 'request',
+                builder: (_, __) => const StaffAdvanceRequestScreen(),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: 'partial-slip',
+            builder: (_, __) => const StaffPartialSlipScreen(),
+            routes: [
+              GoRoute(
+                path: 'print',
+                builder: (_, state) => StaffPartialSlipPrintScreen(
+                  from: state.uri.queryParameters['from'] ?? '',
+                  to: state.uri.queryParameters['to'] ?? '',
+                ),
+              ),
+            ],
           ),
         ],
       ),

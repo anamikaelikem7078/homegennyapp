@@ -57,6 +57,9 @@ abstract final class ApiConstants {
   static const String staffPayslipPdf = '/staff/payslips/pdf';
   static const String staffBankAccount = '/staff/bank-account';
   static const String staffNotifications = '/staff/notifications';
+  static const String meAdvances = '/me/advances';
+  static const String mePartialSlip = '/me/partial-slip';
+  static const String mePartialSlipPrint = '/me/partial-slip/print';
 
   // RM — verified against live Swagger JSON (/api/docs-json), not just
   // backend source, since the two occasionally disagree (e.g. placement
