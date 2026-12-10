@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import '../domain/care_models.dart';
 import '../domain/cook_models.dart';
 import '../domain/client_update_models.dart';
 import '../domain/instruction_models.dart';
+import 'night_check_alarms.dart';
 
 export '../data/care_api.dart' show careApiProvider;
 
@@ -44,9 +46,12 @@ final careHistoryProvider = FutureProvider.autoDispose.family<CareHistory, ({Str
   },
 );
 
-final staffCareTodayProvider = FutureProvider.autoDispose<StaffCareToday>(
-  (ref) async => _unwrap(await ref.watch(careApiProvider).staffToday()),
-);
+final staffCareTodayProvider = FutureProvider.autoDispose<StaffCareToday>((ref) async {
+  final today = _unwrap(await ref.watch(careApiProvider).staffToday());
+  // The phone's night-check alarms follow the latest list.
+  unawaited(NightCheckAlarms.sync(today));
+  return today;
+});
 
 /// A stored care file (photo, prescription). Kept for the session — a file
 /// id never changes content.
@@ -117,3 +122,44 @@ void invalidateAfterAck(WidgetRef ref) {
     ..invalidate(staffInstructionsProvider)
     ..invalidate(cookTodayProvider);
 }
+
+// ── Care proof ──
+
+/// My score (staff), last [days] days.
+final staffScoreProvider = FutureProvider.autoDispose.family<StaffScore, int>((ref, days) async {
+  final to = careNowIst();
+  return _unwrap(await ref.watch(careApiProvider).staffScore(
+        from: careYmd(to.subtract(Duration(days: days - 1))),
+        to: careYmd(to),
+      ));
+});
+
+/// Family: the day's summary card (`date` null = today).
+final careSummaryProvider = FutureProvider.autoDispose.family<CareDailySummary, ({String pid, String? date})>(
+  (ref, k) async => _unwrap(await ref.watch(careApiProvider).getDailySummary(k.pid, date: k.date)),
+);
+
+/// Family: photos of one day.
+final careGalleryProvider = FutureProvider.autoDispose.family<CareGallery, ({String pid, String date})>(
+  (ref, k) async => _unwrap(await ref.watch(careApiProvider).getGallery(k.pid, from: k.date, to: k.date)),
+);
+
+/// Family: score over the last [days] days.
+final placementScoreProvider = FutureProvider.autoDispose.family<PlacementScore, ({String pid, int days})>((ref, k) async {
+  final to = careNowIst();
+  return _unwrap(await ref.watch(careApiProvider).getScore(
+        k.pid,
+        from: careYmd(to.subtract(Duration(days: k.days - 1))),
+        to: careYmd(to),
+      ));
+});
+
+/// Family: audit trail over the last [days] days (the server allows 31).
+final careAuditProvider = FutureProvider.autoDispose.family<CareAuditTrail, ({String pid, int days})>((ref, k) async {
+  final to = careNowIst();
+  return _unwrap(await ref.watch(careApiProvider).getAudit(
+        k.pid,
+        from: careYmd(to.subtract(Duration(days: k.days - 1))),
+        to: careYmd(to),
+      ));
+});

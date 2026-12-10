@@ -52,6 +52,9 @@ abstract final class ClientRoutes {
   static String careHome(String pid) => '/client/care/$pid';
   static String carePlan(String pid) => '/client/care/$pid/plan';
   static String careHistory(String pid) => '/client/care/$pid/history';
+  static String careGallery(String pid) => '/client/care/$pid/gallery';
+  static String careScore(String pid) => '/client/care/$pid/score';
+  static String careAudit(String pid) => '/client/care/$pid/audit';
   static String menu(String pid) => '/client/care/$pid/menu';
   static String meals(String pid) => '/client/care/$pid/meals';
   static const String foodProfile = '/client/food-profile';

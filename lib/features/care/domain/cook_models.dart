@@ -1,6 +1,8 @@
 /// Cook: household food profile, weekly menu, meal log and ratings.
 library;
 
+import 'care_proof_models.dart';
+
 Map<String, dynamic> _map(Object? v) => v is Map<String, dynamic> ? v : const {};
 List<Map<String, dynamic>> _maps(Object? v) =>
     [for (final e in (v is List ? v : const [])) if (e is Map<String, dynamic>) e];
@@ -15,6 +17,12 @@ abstract final class CookEnums {
   /// Health conditions the backend checks menus against (others are kept
   /// and shown, but raise no warning).
   static const healthConditions = ['DIABETIC', 'LOW_SODIUM', 'LOW_FAT', 'NO_ONION_GARLIC'];
+
+  /// Food texture the patient can manage.
+  static const textures = ['REGULAR', 'SOFT', 'MASHED', 'PUREED', 'LIQUID'];
+
+  /// Quick picks for the allergy step (anything else can be typed).
+  static const commonAllergies = ['Peanuts', 'Tree nuts', 'Milk', 'Egg', 'Wheat / gluten', 'Soy', 'Fish', 'Shellfish', 'Sesame'];
   static const feedbackTags = [
     'PERFECT', 'TOO_SPICY', 'LESS_SPICY', 'TOO_SALTY', 'LESS_SALT',
     'OILY', 'UNDERCOOKED', 'OVERCOOKED', 'COLD', 'SMALL_PORTION',
@@ -38,9 +46,18 @@ class FoodProfile {
     this.familySize,
     this.notes,
     this.changes = const [],
+    List<String>? intolerances,
+    List<String>? foodMedInteractions,
+    List<String>? restricted,
+    this.texture,
+    this.medicalDietNotes,
+    this.noKnownAllergies = false,
   })  : allergies = allergies ?? [],
         healthConditions = healthConditions ?? [],
-        cuisines = cuisines ?? [];
+        cuisines = cuisines ?? [],
+        intolerances = intolerances ?? [],
+        foodMedInteractions = foodMedInteractions ?? [],
+        restricted = restricted ?? [];
 
   factory FoodProfile.fromJson(Map<String, dynamic> j) => FoodProfile(
         id: _str(j['id']),
@@ -57,6 +74,12 @@ class FoodProfile {
         notes: _str(j['notes']),
         // Profile changes are plain strings, e.g. "Spice level: 4 → 2".
         changes: _strings(j['changes']),
+        intolerances: _strings(j['intolerances']),
+        foodMedInteractions: _strings(j['food_med_interactions']),
+        restricted: _strings(j['restricted']),
+        texture: _str(j['texture']),
+        medicalDietNotes: _str(j['medical_diet_notes']),
+        noKnownAllergies: j['no_known_allergies'] == true,
       );
 
   String? id;
@@ -77,6 +100,33 @@ class FoodProfile {
   String? notes;
   final List<String> changes;
 
+  /// e.g. Lactose.
+  List<String> intolerances;
+
+  /// e.g. "Grapefruit (with BP medicine)".
+  List<String> foodMedInteractions;
+
+  /// e.g. Sugar, Fried food.
+  List<String> restricted;
+
+  /// REGULAR, SOFT, MASHED, PUREED, LIQUID.
+  String? texture;
+  String? medicalDietNotes;
+
+  /// Ticked when there are none. Never sent together with [allergies].
+  bool noKnownAllergies;
+
+  /// The required allergy step: allergies listed, or "No known allergies".
+  bool get allergiesAnswered => allergies.isNotEmpty || noKnownAllergies;
+
+  /// Matches the server's rule; null = fine.
+  String? get allergyProblem {
+    if (allergies.isNotEmpty && noKnownAllergies) {
+      return 'List the allergies or tick "No known allergies", not both.';
+    }
+    return null;
+  }
+
   FoodProfile copy() => FoodProfile.fromJson({...toJson(), 'id': id, 'version': version, 'changes': changes});
 
   Map<String, dynamic> toJson() => {
@@ -90,6 +140,12 @@ class FoodProfile {
         'dislikes': dislikes ?? '',
         'family_size': familySize,
         'notes': notes ?? '',
+        'intolerances': intolerances,
+        'food_med_interactions': foodMedInteractions,
+        'restricted': restricted,
+        'texture': ?texture,
+        'medical_diet_notes': medicalDietNotes ?? '',
+        'no_known_allergies': noKnownAllergies,
       };
 }
 
@@ -327,6 +383,8 @@ class CookPlacement {
     this.foodProfile,
     this.meals = const [],
     this.rating = const RatingStats(),
+    this.foodChart,
+    this.allergyAckRequired = false,
   });
 
   factory CookPlacement.fromJson(Map<String, dynamic> j) {
@@ -348,6 +406,8 @@ class CookPlacement {
       // meal can be logged.
       meals: [for (final meal in CookEnums.meals) listed[meal] ?? CookMealSlot(meal: meal)],
       rating: RatingStats.fromJson(_map(j['rating'])),
+      foodChart: FoodChart.maybe(j['food_chart']),
+      allergyAckRequired: j['allergy_ack_required'] == true,
     );
   }
 
@@ -357,6 +417,13 @@ class CookPlacement {
   final FoodProfile? foodProfile;
   final List<CookMealSlot> meals;
   final RatingStats rating;
+
+  /// Today's food chart — must be acknowledged before logging a meal
+  /// when the server's allergy switch is on.
+  final FoodChart? foodChart;
+  final bool allergyAckRequired;
+
+  bool get needsFoodAck => allergyAckRequired && foodChart != null;
 }
 
 class CookToday {

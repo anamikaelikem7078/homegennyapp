@@ -9,6 +9,7 @@ import '../screens/attendance/client_attendance_screens.dart';
 import '../screens/attendance/client_confirm_days_screen.dart';
 import '../screens/attendance/client_muster_roll_screen.dart';
 import '../screens/attendance/client_staff_live_map_screen.dart';
+import '../screens/care/client_care_proof_screens.dart';
 import '../screens/care/client_care_screens.dart';
 import '../screens/care/client_cook_screens.dart';
 import '../screens/care/client_instruction_screens.dart';
@@ -279,6 +280,18 @@ List<RouteBase> get clientRoutes => [
       GoRoute(
         path: '/client/care/:pid/history',
         builder: (_, state) => ClientCareHistoryScreen(placementId: state.pathParameters['pid']!),
+      ),
+      GoRoute(
+        path: '/client/care/:pid/gallery',
+        builder: (_, state) => ClientProofGalleryScreen(placementId: state.pathParameters['pid']!),
+      ),
+      GoRoute(
+        path: '/client/care/:pid/score',
+        builder: (_, state) => ClientCareScoreScreen(placementId: state.pathParameters['pid']!),
+      ),
+      GoRoute(
+        path: '/client/care/:pid/audit',
+        builder: (_, state) => ClientCareAuditScreen(placementId: state.pathParameters['pid']!),
       ),
       GoRoute(
         path: '/client/care/:pid/menu',

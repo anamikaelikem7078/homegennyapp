@@ -193,6 +193,7 @@ abstract final class StaffDtoCodec {
         atHome: json['at_home'] as bool?,
         locationIntervalSec: (json['location_interval_sec'] as num?)?.toInt(),
         worked: json['worked'] as String?,
+        patientCheckinTaskId: json['patient_checkin_task_id'] as String?,
       );
 
   // ── Where the staff member can check in today ── (GET /staff/placements)

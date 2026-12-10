@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -45,6 +47,25 @@ class CareApi extends BaseRemoteDataSource {
             await getJson('${_p(pid)}/history', queryParameters: {'from': ?from, 'to': ?to}),
           ));
 
+  // ── Family: proof, summary, score, audit ──
+  /// Photos grouped by task, per day (the last 90 days are available).
+  Future<Result<CareGallery>> getGallery(String pid, {String? from, String? to}) => _guard(() async =>
+      CareGallery.fromJson(await getJson('${_p(pid)}/gallery', queryParameters: {'from': ?from, 'to': ?to})));
+
+  Future<Result<CareDailySummary>> getDailySummary(String pid, {String? date}) => _guard(() async =>
+      CareDailySummary.fromJson(await getJson('${_p(pid)}/summary', queryParameters: {'date': ?date})));
+
+  Future<Result<PlacementScore>> getScore(String pid, {String? from, String? to}) => _guard(() async =>
+      PlacementScore.fromJson(await getJson('${_p(pid)}/score', queryParameters: {'from': ?from, 'to': ?to})));
+
+  /// Every step, newest first (at most 31 days).
+  Future<Result<CareAuditTrail>> getAudit(String pid, {String? from, String? to}) => _guard(() async =>
+      CareAuditTrail.fromJson(await getJson('${_p(pid)}/audit', queryParameters: {'from': ?from, 'to': ?to})));
+
+  /// Weekly audit PDF; [week] is "2026-W50" or any date in the week.
+  Future<Result<List<int>>> getWeeklyAuditReport(String pid, {String? week}) =>
+      _guard(() => getBytes('${_p(pid)}/audit-report', queryParameters: {'week': ?week}));
+
   /// Monthly report PDF (`month` = YYYY-MM).
   Future<Result<List<int>>> getMonthlyReport(String pid, String month) =>
       _guard(() => getBytes('${_p(pid)}/report', queryParameters: {'month': month}));
@@ -53,17 +74,44 @@ class CareApi extends BaseRemoteDataSource {
   Future<Result<StaffCareToday>> staffToday() =>
       _guard(() async => StaffCareToday.fromJson(await getJson('/staff/care/today')));
 
+  /// The server checks the photos uploaded for this task against
+  /// `proof.required`. [consumption] is FULL (default) or PARTIAL for a meal.
   Future<Result<CareTask>> markTaskDone(
     String taskId, {
     Map<String, dynamic>? value,
     String? notes,
+    String? consumption,
     List<String> photoFileIds = const [],
   }) =>
       _guard(() async => CareTask.fromJson(await postJson('/staff/care/tasks/$taskId/done', data: {
             'value': ?value,
+            'consumption': ?consumption,
             if (notes != null && notes.isNotEmpty) 'notes': notes,
             if (photoFileIds.isNotEmpty) 'photo_file_ids': photoFileIds,
           })));
+
+  /// "Seen" on a reminder: stops the repeats, does not mark the task done.
+  Future<Result<CareTask>> ackTask(String taskId) =>
+      _guard(() async => CareTask.fromJson(await postJson('/staff/care/tasks/$taskId/ack')));
+
+  /// Meal not eaten: NAUSEA, REFUSED, FASTING, OTHER (OTHER needs notes).
+  Future<Result<CareTask>> mealNotConsumed(String taskId, {required String reason, String? notes}) =>
+      _guard(() async => CareTask.fromJson(await postJson('/staff/care/tasks/$taskId/not-consumed', data: {
+            'reason': reason,
+            if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+          })));
+
+  /// "I have read and understood" on today's food chart. A 409 means the
+  /// family changed the profile meanwhile: reload and show it again.
+  Future<Result<AllergyAck>> allergyAck({required String placementId, required int profileVersion}) =>
+      _guard(() async => AllergyAck.fromJson(await postJson('/staff/care/allergy-ack', data: {
+            'placement_id': placementId,
+            'profile_version': profileVersion,
+          })));
+
+  /// My score: default the last 7 days.
+  Future<Result<StaffScore>> staffScore({String? from, String? to}) => _guard(() async =>
+      StaffScore.fromJson(await getJson('/staff/care/score', queryParameters: {'from': ?from, 'to': ?to})));
 
   Future<Result<CareTask>> skipTask(String taskId, String reason) => _guard(() async =>
       CareTask.fromJson(await postJson('/staff/care/tasks/$taskId/skip', data: {'reason': reason})));
@@ -217,7 +265,8 @@ class CareApi extends BaseRemoteDataSource {
   Future<Result<CareFile>> uploadFile({
     required String placementId,
     required String kind,
-    required String path,
+    String? path,
+    List<int>? bytes,
     String? filename,
   }) =>
       _guard(() async => CareFile.fromJson(await uploadMultipart(
@@ -226,16 +275,65 @@ class CareApi extends BaseRemoteDataSource {
               'placement_id': placementId,
               'kind': kind,
               // The backend checks the part's content type, so it must be set.
-              'file': await MultipartFile.fromFile(
-                path,
-                filename: filename,
-                contentType: DioMediaType.parse(careMimeFor(filename ?? path)),
+              'file': await careFilePart(
+                path: path,
+                bytes: bytes,
+                filename: filename ?? path?.split('/').last ?? 'file',
+                mime: careMimeFor(filename ?? path ?? ''),
+              ),
+            }),
+          )));
+
+  /// Task proof: a JPEG (≤ 2 MB) or MP4 (≤ 20 MB), uploaded straight after
+  /// it is taken. The server refuses a [capturedAt] more than 5 minutes
+  /// from now, and flags (but keeps) a photo far from the house.
+  Future<Result<CareFile>> uploadProof({
+    required String placementId,
+    required String taskId,
+    required String tag,
+    String? path,
+    List<int>? bytes,
+    required DateTime capturedAt,
+    bool video = false,
+    double? lat,
+    double? lng,
+    Map<String, dynamic>? deviceMeta,
+  }) =>
+      _guard(() async => CareFile.fromJson(await uploadMultipart(
+            '/care-files',
+            formData: FormData.fromMap({
+              'placement_id': placementId,
+              'kind': video ? 'VIDEO' : 'PHOTO',
+              'task_id': taskId,
+              'tag': tag,
+              'captured_at': capturedAt.toUtc().toIso8601String(),
+              if (lat != null && lng != null) ...{'lat': '$lat', 'lng': '$lng'},
+              if (deviceMeta != null) 'device_meta': jsonEncode(deviceMeta),
+              'file': await careFilePart(
+                path: path,
+                bytes: bytes,
+                filename: video ? 'proof.mp4' : 'proof.jpg',
+                mime: video ? 'video/mp4' : 'image/jpeg',
               ),
             }),
           )));
 
   /// A stored file's bytes — sent with the Bearer token (there are no public links).
   Future<Result<List<int>>> fileBytes(String fileId) => _guard(() => getBytes('/care-files/$fileId'));
+}
+
+/// The multipart file part. [bytes] wins when given: on the web there is no
+/// file system, so `MultipartFile.fromFile` throws and callers send bytes.
+Future<MultipartFile> careFilePart({
+  String? path,
+  List<int>? bytes,
+  required String filename,
+  required String mime,
+}) async {
+  final type = DioMediaType.parse(mime);
+  if (bytes != null) return MultipartFile.fromBytes(bytes, filename: filename, contentType: type);
+  if (path == null) throw ArgumentError('A file path or bytes is needed to upload.');
+  return MultipartFile.fromFile(path, filename: filename, contentType: type);
 }
 
 /// MIME type for the file kinds `/care-files` accepts.
@@ -249,6 +347,7 @@ String careMimeFor(String name) => switch (name.split('.').last.toLowerCase()) {
       'aac' => 'audio/aac',
       'ogg' => 'audio/ogg',
       'webm' => 'audio/webm',
+      'mp4' => 'video/mp4',
       'wav' => 'audio/wav',
       _ => 'application/octet-stream',
     };

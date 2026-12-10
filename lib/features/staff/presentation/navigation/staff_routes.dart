@@ -69,6 +69,7 @@ abstract final class StaffRoutes {
 
   // Daily care (caretaker)
   static const String careToday = '/staff/care/today';
+  static const String careScore = '/staff/care/score';
   static String carePlan(String placementId) => '/staff/care/$placementId/plan';
   static String careReport(String placementId) => '/staff/care/$placementId/report';
 

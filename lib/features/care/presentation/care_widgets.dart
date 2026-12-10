@@ -16,7 +16,23 @@ String carePretty(String raw) {
 List<String> careSplit(String text) =>
     [for (final p in text.split(',')) if (p.trim().isNotEmpty) p.trim()];
 
+/// A UTC timestamp as IST "HH:MM".
+String careIstTime(DateTime? t) {
+  if (t == null) return '';
+  final ist = t.toUtc().add(const Duration(hours: 5, minutes: 30));
+  return '${ist.hour.toString().padLeft(2, '0')}:${ist.minute.toString().padLeft(2, '0')}';
+}
+
+Color careScoreColor(int? score) => switch (scoreBand(score)) {
+      ScoreBand.good => AppColors.success,
+      ScoreBand.warn => AppColors.warning,
+      ScoreBand.bad => AppColors.error,
+      ScoreBand.none => AppColors.lightTextSecondary,
+    };
+
 (String, Color, IconData) careTaskStatusLook(CareTask t) => switch (t.status) {
+      CareTaskStatus.done when t.consumption == 'NOT_CONSUMED' =>
+        ('Not eaten', AppColors.warning, Icons.no_meals_rounded),
       CareTaskStatus.done when t.outOfRange => ('Out of range', AppColors.error, Icons.warning_rounded),
       CareTaskStatus.done when t.isLate => ('Done late', AppColors.warning, Icons.check_circle_rounded),
       CareTaskStatus.done => ('Done', AppColors.success, Icons.check_circle_rounded),
@@ -28,15 +44,32 @@ List<String> careSplit(String text) =>
 IconData careTaskTypeIcon(String type) => switch (type) {
       'MEDICATION' => Icons.medication_rounded,
       'VITAL' => Icons.monitor_heart_rounded,
+      'MEAL' => Icons.restaurant_rounded,
+      'NIGHT_CHECK' => Icons.nightlight_round,
+      'PATIENT_CHECKIN' => Icons.person_pin_rounded,
       _ => Icons.directions_walk_rounded,
     };
 
-/// One checklist row: time, title, reading/skip reason and a status pill.
-/// [actions] (staff Done/Skip buttons) go under it.
+String _mealReason(String r) => switch (r) {
+      'NAUSEA' => 'Nausea',
+      'REFUSED' => 'Refused',
+      'FASTING' => 'Fasting',
+      'OTHER' => 'Other',
+      _ => r,
+    };
+
+/// One checklist row: time, title, reading/skip reason and a status pill;
+/// with care proof also the photo window, due-soon highlight, flags, review
+/// state and the photo checklist. [actions] (staff buttons) go under it.
+/// [neverGive] (the food chart's red items) is shown on meal cards.
 class CareTaskTile extends StatelessWidget {
-  const CareTaskTile({super.key, required this.task, this.actions});
+  const CareTaskTile({super.key, required this.task, this.actions, this.neverGive, this.showProofChecklist = false});
   final CareTask task;
   final Widget? actions;
+  final String? neverGive;
+
+  /// Staff: which photos are in / still needed.
+  final bool showProofChecklist;
 
   @override
   Widget build(BuildContext context) {
@@ -45,11 +78,20 @@ class CareTaskTile extends StatelessWidget {
     final reading = t.reading;
     final instructions = t.target['instructions'];
     final food = t.target['food_relation'];
+    final highlight = t.dueSoon && t.isOpen;
+    final proof = t.proof;
+    final small = GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.lightTextSecondary);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
-      decoration: dsCardDecoration(border: t.status == CareTaskStatus.missed ? AppColors.error.withValues(alpha: 0.5) : null),
+      decoration: dsCardDecoration(
+        border: t.status == CareTaskStatus.missed
+            ? AppColors.error.withValues(alpha: 0.5)
+            : highlight
+                ? AppColors.warning
+                : null,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -95,23 +137,287 @@ class CareTaskTile extends StatelessWidget {
                         'Skipped: ${t.skipReason}',
                         style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.lightTextSecondary),
                       ),
+                    if (t.isMeal && t.consumption == 'PARTIAL') Text('Ate part of it', style: small),
+                    if (t.notConsumedReason != null) Text('Not eaten: ${_mealReason(t.notConsumedReason!)}', style: small),
                     if (t.notes != null)
                       Text(
                         t.notes!,
                         style: GoogleFonts.plusJakartaSans(fontSize: 12, fontStyle: FontStyle.italic, color: AppColors.lightTextSecondary),
                       ),
+                    if (t.isOpen && t.windowStart != null && t.windowEnd != null && proof != null && proof.needsPhotos)
+                      Text('Photos from ${careIstTime(t.windowStart)} to ${careIstTime(t.windowEnd)}', style: small),
                   ],
                 ),
               ),
+              const SizedBox(width: 6),
               DsPill(label, color: color, icon: icon),
             ],
           ),
+          if (highlight || t.flags.isNotEmpty || t.underReview || t.acknowledgedAt != null && t.isOpen) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                if (highlight) const DsPill('Due in 15 min', color: AppColors.warning, icon: Icons.alarm_rounded),
+                if (t.acknowledgedAt != null && t.isOpen) const DsPill('Seen', color: AppColors.primary, icon: Icons.visibility_rounded),
+                for (final f in t.flags)
+                  if (f != CareFlag.missed || t.status != CareTaskStatus.missed)
+                    DsPill(CareFlag.label(f), color: f == CareFlag.late ? AppColors.warning : AppColors.error, icon: Icons.flag_rounded),
+                if (t.underReview) const DsPill('Under review', color: AppColors.lightTextSecondary, icon: Icons.fact_check_rounded),
+              ],
+            ),
+          ],
+          if (neverGive != null && neverGive!.isNotEmpty && t.isMeal) ...[
+            const SizedBox(height: 8),
+            DsNote(tone: DsNoteTone.danger, text: 'Never give: $neverGive'),
+          ],
+          if (showProofChecklist && proof != null && proof.needsPhotos && t.isOpen) ...[
+            const SizedBox(height: 8),
+            CareProofChecklist(proof: proof),
+          ],
           if (t.photoFileIds.isNotEmpty) ...[
             const SizedBox(height: 10),
             CarePhotoStrip(fileIds: t.photoFileIds),
           ],
           if (actions != null) ...[const SizedBox(height: 12), actions!],
         ],
+      ),
+    );
+  }
+}
+
+/// The task's photos, one chip per required tag: ✓ when uploaded.
+class CareProofChecklist extends StatelessWidget {
+  const CareProofChecklist({super.key, required this.proof});
+  final CareProof proof;
+
+  @override
+  Widget build(BuildContext context) {
+    // Two MOBILITY = two photos: count each tag through `missing`.
+    final missing = [...proof.missing];
+    final chips = <Widget>[];
+    for (final tag in proof.required) {
+      final isMissing = missing.remove(tag);
+      chips.add(DsPill(
+        ProofTag.label(tag),
+        color: isMissing ? AppColors.lightTextSecondary : AppColors.success,
+        icon: isMissing ? Icons.photo_camera_outlined : Icons.check_circle_rounded,
+      ));
+    }
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        ...chips,
+        if (proof.videoInstead) const DsPill('or one video', color: AppColors.lightTextSecondary, icon: Icons.videocam_outlined),
+      ],
+    );
+  }
+}
+
+/// "Food safety for today": red items (never give), amber items (avoid /
+/// limit), texture and diet notes, and the acknowledge button.
+class FoodSafetyPanel extends StatelessWidget {
+  const FoodSafetyPanel({super.key, required this.chart, this.onAcknowledge, this.busy = false, this.clientName});
+  final FoodChart chart;
+  final VoidCallback? onAcknowledge;
+  final bool busy;
+  final String? clientName;
+
+  Widget _group(String title, Color color, IconData icon, List<FoodChartItem> items) => Container(
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: color.withValues(alpha: 0.5)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: color, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(title, style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w800, color: color)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            for (final i in items)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: i.item, style: const TextStyle(fontWeight: FontWeight.w800)),
+                    if (i.label.isNotEmpty) TextSpan(text: '  ·  ${i.label}'),
+                  ]),
+                  style: GoogleFonts.plusJakartaSans(fontSize: 14, color: AppColors.lightTextPrimary),
+                ),
+              ),
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = chart;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: dsCardDecoration(border: AppColors.error.withValues(alpha: 0.6)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const DsIconTile(Icons.health_and_safety_rounded, color: AppColors.error),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Food safety for today',
+                        style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.lightTextPrimary)),
+                    if (clientName != null)
+                      Text(clientName!, style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: AppColors.lightTextSecondary)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (c.red.isNotEmpty) _group('Never give', AppColors.error, Icons.dangerous_rounded, c.red),
+          if (c.amber.isNotEmpty) _group('Avoid / limit', AppColors.warning, Icons.warning_amber_rounded, c.amber),
+          if (c.red.isEmpty && c.noKnownAllergies)
+            const Padding(padding: EdgeInsets.only(top: 12), child: DsNote(text: 'No known allergies.')),
+          if (c.texture != null || c.dietType != null || c.medicalDietNotes != null) ...[
+            const SizedBox(height: 12),
+            DsInfoCard(
+              lines: [
+                if (c.texture != null) DsInfoLine(Icons.blender_rounded, 'Texture', carePretty(c.texture!)),
+                if (c.dietType != null) DsInfoLine(Icons.eco_rounded, 'Diet', carePretty(c.dietType!)),
+                if (c.medicalDietNotes != null) DsInfoLine(Icons.notes_rounded, 'Diet notes', c.medicalDietNotes!),
+              ],
+            ),
+          ],
+          if (onAcknowledge != null) ...[
+            const SizedBox(height: 16),
+            DsGradientButton(
+              label: 'I have read and understood',
+              icon: Icons.done_all_rounded,
+              isLoading: busy,
+              onPressed: busy ? null : onAcknowledge,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The big score number with its colour band.
+class CareScoreHero extends StatelessWidget {
+  const CareScoreHero({super.key, required this.score, required this.caption, this.subtitle});
+  final int? score;
+  final String caption;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = careScoreColor(score);
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: dsCardDecoration(border: color.withValues(alpha: 0.5)),
+      child: Row(
+        children: [
+          Container(
+            width: 84,
+            height: 84,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: 0.12), border: Border.all(color: color, width: 3)),
+            child: FittedBox(
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(
+                  score == null ? '—' : '$score',
+                  style: GoogleFonts.plusJakartaSans(fontSize: 32, fontWeight: FontWeight.w800, color: color),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(caption, style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.lightTextPrimary)),
+                if (subtitle != null)
+                  Text(subtitle!, style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: AppColors.lightTextSecondary)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One bar per day (oldest left), coloured by band; "—" days are empty.
+class CareScoreBars extends StatelessWidget {
+  const CareScoreBars({super.key, required this.days});
+  final List<CareScoreDay> days;
+
+  static const _d = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  @override
+  Widget build(BuildContext context) {
+    final sorted = [...days]..sort((a, b) => a.date.compareTo(b.date));
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 10),
+      decoration: dsCardDecoration(),
+      child: SizedBox(
+        height: 140,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (final d in sorted)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      FittedBox(
+                        child: Text(d.score == null ? '—' : '${d.score}',
+                            style: GoogleFonts.plusJakartaSans(fontSize: 11, fontWeight: FontWeight.w700, color: careScoreColor(d.score))),
+                      ),
+                      const SizedBox(height: 4),
+                      Flexible(
+                        child: FractionallySizedBox(
+                          heightFactor: ((d.score ?? 0) / 100).clamp(0.03, 1.0),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: d.score == null ? const Color(0xFFE8EBF2) : careScoreColor(d.score).withValues(alpha: d.frozen ? 1 : 0.55),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                        child: Text(
+                          DateTime.tryParse(d.date) == null ? d.date : _d[DateTime.parse(d.date).weekday - 1],
+                          style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.lightTextSecondary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -240,8 +546,9 @@ Future<String?> carePickAndUpload(
   final result = await ref.read(careApiProvider).uploadFile(
         placementId: placementId,
         kind: kind,
-        path: picked.path,
-        filename: picked.name,
+        // Bytes, not the path: on the web there is no file to read from.
+        bytes: await picked.readAsBytes(),
+        filename: _jpegName(picked.name),
       );
   if (!context.mounted) return null;
   return result.fold(
@@ -252,6 +559,11 @@ Future<String?> carePickAndUpload(
     },
   );
 }
+
+/// The picker resizes to JPEG, but on the web the name can lack an extension
+/// (the server needs one to know the type).
+String _jpegName(String name) =>
+    RegExp(r'\.(jpe?g|png|webp)$', caseSensitive: false).hasMatch(name) ? name : 'photo.jpg';
 
 /// Asks for a required reason; returns null if cancelled.
 Future<String?> careAskText(

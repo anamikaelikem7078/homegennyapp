@@ -123,7 +123,19 @@ class _FoodProfileForm extends ConsumerStatefulWidget {
 
 class _FoodProfileFormState extends ConsumerState<_FoodProfileForm> {
   late final FoodProfile _p = widget.view.profile?.copy() ?? FoodProfile();
-  late final _allergies = TextEditingController(text: _p.allergies.join(', '));
+  /// Common allergies as chips; anything else is typed in [_allergies].
+  late final Set<String> _commonAllergies = {
+    for (final a in _p.allergies)
+      if (CookEnums.commonAllergies.any((c) => c.toLowerCase() == a.toLowerCase()))
+        CookEnums.commonAllergies.firstWhere((c) => c.toLowerCase() == a.toLowerCase()),
+  };
+  late final _allergies = TextEditingController(
+    text: _p.allergies.where((a) => !CookEnums.commonAllergies.any((c) => c.toLowerCase() == a.toLowerCase())).join(', '),
+  );
+  late final _intolerances = TextEditingController(text: _p.intolerances.join(', '));
+  late final _interactions = TextEditingController(text: _p.foodMedInteractions.join(', '));
+  late final _restricted = TextEditingController(text: _p.restricted.join(', '));
+  late final _medicalNotes = TextEditingController(text: _p.medicalDietNotes);
   late final _cuisines = TextEditingController(text: _p.cuisines.join(', '));
   late final _otherHealth = TextEditingController(
     text: _p.healthConditions.where((h) => !CookEnums.healthConditions.contains(h)).map(carePretty).join(', '),
@@ -135,7 +147,7 @@ class _FoodProfileFormState extends ConsumerState<_FoodProfileForm> {
 
   @override
   void dispose() {
-    for (final c in [_allergies, _cuisines, _otherHealth, _dislikes, _family, _notes]) {
+    for (final c in [_allergies, _intolerances, _interactions, _restricted, _medicalNotes, _cuisines, _otherHealth, _dislikes, _family, _notes]) {
       c.dispose();
     }
     super.dispose();
@@ -163,10 +175,22 @@ class _FoodProfileFormState extends ConsumerState<_FoodProfileForm> {
     );
   }
 
+  List<String> get _allergyList => [..._commonAllergies, ...careSplit(_allergies.text)];
+
   void _save() {
     String? t(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
+    final allergies = _allergyList;
+    // The allergy step is required: list them, or tick "No known allergies".
+    if (allergies.isEmpty && !_p.noKnownAllergies) {
+      context.showDsSnackBar('Allergies are required: list them, or tick "No known allergies".', type: DsSnackBarType.warning);
+      return;
+    }
     _p
-      ..allergies = careSplit(_allergies.text)
+      ..allergies = _p.noKnownAllergies ? [] : allergies
+      ..intolerances = careSplit(_intolerances.text)
+      ..foodMedInteractions = careSplit(_interactions.text)
+      ..restricted = careSplit(_restricted.text)
+      ..medicalDietNotes = t(_medicalNotes)
       ..cuisines = careSplit(_cuisines.text)
       ..healthConditions = [
         ..._p.healthConditions.where(CookEnums.healthConditions.contains),
@@ -246,12 +270,73 @@ class _FoodProfileFormState extends ConsumerState<_FoodProfileForm> {
         DsLabeledField(label: 'Other health needs', controller: _otherHealth, icon: Icons.favorite_rounded, optional: true),
         const SizedBox(height: 12),
         DsLabeledField(
-          label: 'Allergies',
-          controller: _allergies,
-          icon: Icons.warning_amber_rounded,
-          hint: 'e.g. Peanuts, Shellfish (comma separated)',
+          label: 'Medical diet notes',
+          controller: _medicalNotes,
+          icon: Icons.notes_rounded,
+          hint: 'e.g. Diabetic diet, small portions',
+          optional: true,
+          maxLines: 3,
+          textCapitalization: TextCapitalization.sentences,
+        ),
+        const DsSection('Allergies', trailing: DsPill('Required', color: AppColors.error)),
+        const DsNote(text: 'Your staff see these in red ("Never give") and must acknowledge them every day.'),
+        const SizedBox(height: 10),
+        CheckboxListTile(
+          value: _p.noKnownAllergies,
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: const Text('No known allergies'),
+          onChanged: (v) => setState(() {
+            _p.noKnownAllergies = v ?? false;
+            // Never both: ticking clears the list.
+            if (_p.noKnownAllergies) {
+              _commonAllergies.clear();
+              _allergies.clear();
+            }
+          }),
+        ),
+        if (!_p.noKnownAllergies) ...[
+          _chips(
+            CookEnums.commonAllergies,
+            _commonAllergies.contains,
+            (v) => _commonAllergies.contains(v) ? _commonAllergies.remove(v) : _commonAllergies.add(v),
+            label: (v) => v,
+          ),
+          DsLabeledField(
+            label: 'Other allergies',
+            controller: _allergies,
+            icon: Icons.warning_amber_rounded,
+            hint: 'e.g. Penicillin, Mustard (comma separated)',
+            optional: true,
+          ),
+        ],
+        const DsSection('Other things to avoid'),
+        DsLabeledField(
+          label: 'Intolerances',
+          controller: _intolerances,
+          icon: Icons.no_food_rounded,
+          hint: 'e.g. Lactose',
           optional: true,
         ),
+        const SizedBox(height: 12),
+        DsLabeledField(
+          label: 'Food with medicine',
+          controller: _interactions,
+          icon: Icons.medication_liquid_rounded,
+          hint: 'e.g. Grapefruit (with BP medicine)',
+          optional: true,
+        ),
+        const SizedBox(height: 12),
+        DsLabeledField(
+          label: 'Restricted',
+          controller: _restricted,
+          icon: Icons.do_not_disturb_on_rounded,
+          hint: 'e.g. Sugar, Fried food',
+          optional: true,
+        ),
+        const SizedBox(height: 14),
+        _label('Texture'),
+        _chips(CookEnums.textures, (v) => _p.texture == v, (v) => _p.texture = _p.texture == v ? null : v),
         const DsSection('Taste'),
         DsLabeledField(label: 'Cuisines', controller: _cuisines, icon: Icons.restaurant_menu_rounded, hint: 'e.g. North Indian, Gujarati', optional: true),
         const SizedBox(height: 12),

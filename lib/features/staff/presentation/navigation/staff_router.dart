@@ -346,6 +346,10 @@ List<RouteBase> get staffRoutes => [
         builder: (_, __) => const StaffCareTodayScreen(),
       ),
       GoRoute(
+        path: StaffRoutes.careScore,
+        builder: (_, __) => const StaffCareScoreScreen(),
+      ),
+      GoRoute(
         path: '/staff/care/:pid/plan',
         builder: (_, state) => StaffCarePlanScreen(placementId: state.pathParameters['pid']!),
       ),

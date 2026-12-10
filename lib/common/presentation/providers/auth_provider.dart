@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/logout_hooks.dart';
 import '../../../core/auth/session_event_bus.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/utils/result.dart';
@@ -113,6 +114,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> logout() async {
+    // While the token is still valid: e.g. remove this device's push token.
+    await LogoutHooks.run();
     await _repository.logout();
     state = const AuthState(status: AuthStatus.unauthenticated);
   }

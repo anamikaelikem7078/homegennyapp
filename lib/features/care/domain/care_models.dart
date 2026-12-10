@@ -2,6 +2,10 @@
 /// Everything is per placement. Dates are IST `YYYY-MM-DD`, times `HH:MM`.
 library;
 
+import 'care_proof_models.dart';
+
+export 'care_proof_models.dart';
+
 Map<String, dynamic> _map(Object? v) => v is Map<String, dynamic> ? v : const {};
 List<Map<String, dynamic>> _maps(Object? v) =>
     [for (final e in (v is List ? v : const [])) if (e is Map<String, dynamic>) e];
@@ -28,6 +32,18 @@ abstract final class CareEnums {
   static const activityTypes = ['EXERCISE', 'PHYSIO', 'WALK', 'BATH', 'POSITION_CHANGE', 'OTHER'];
   static const mobility = ['WALKING', 'ASSISTED', 'BEDRIDDEN'];
   static const meals = ['BREAKFAST', 'LUNCH', 'SNACKS', 'DINNER'];
+
+  /// Medicine calendar: every day, every other day, some days of the week.
+  static const frequencies = ['DAILY', 'ALTERNATE', 'WEEKLY'];
+
+  /// 1 = Monday … 7 = Sunday.
+  static const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  static String frequencyLabel(String f) => switch (f) {
+        'ALTERNATE' => 'Every other day',
+        'WEEKLY' => 'Some days of the week',
+        _ => 'Every day',
+      };
 }
 
 class CarePatient {
@@ -95,7 +111,10 @@ class CareMedication {
     this.endDate,
     this.instructions,
     this.prescriptionFileId,
-  }) : times = times ?? [];
+    this.frequency = 'DAILY',
+    List<int>? daysOfWeek,
+  })  : times = times ?? [],
+        daysOfWeek = daysOfWeek ?? [];
 
   factory CareMedication.fromJson(Map<String, dynamic> j) => CareMedication(
         id: _str(j['id']),
@@ -109,6 +128,11 @@ class CareMedication {
         endDate: _str(j['end_date']),
         instructions: _str(j['instructions']),
         prescriptionFileId: _str(j['prescription_file_id']),
+        frequency: _str(j['frequency']) ?? 'DAILY',
+        daysOfWeek: [
+          for (final d in (j['days_of_week'] is List ? j['days_of_week'] as List : const []))
+            if (_num(d) != null) _num(d)!.toInt(),
+        ],
       );
 
   /// Kept when editing so today's ticks stay attached; null = new item.
@@ -124,7 +148,30 @@ class CareMedication {
   String? instructions;
   String? prescriptionFileId;
 
+  /// DAILY (default), ALTERNATE (needs [startDate]), WEEKLY (needs
+  /// [daysOfWeek]).
+  String frequency;
+
+  /// WEEKLY only: 1 = Monday … 7 = Sunday.
+  List<int> daysOfWeek;
+
   String get summary => '$name $dose${unit != null ? ' $unit' : ''}';
+
+  /// "Every day", "Every other day", "Mon, Thu".
+  String get scheduleText => switch (frequency) {
+        'WEEKLY' when daysOfWeek.isNotEmpty =>
+          ([...daysOfWeek]..sort()).where((d) => d >= 1 && d <= 7).map((d) => CareEnums.weekdays[d - 1]).join(', '),
+        _ => CareEnums.frequencyLabel(frequency),
+      };
+
+  /// The rule the server applies, checked before saving: null = fine.
+  String? get scheduleProblem {
+    if (frequency == 'ALTERNATE' && startDate == null) {
+      return 'Every-other-day medicine needs a start date (the first day it is given).';
+    }
+    if (frequency == 'WEEKLY' && daysOfWeek.isEmpty) return 'Pick the days of the week for this medicine.';
+    return null;
+  }
 
   Map<String, dynamic> toJson() => {
         'id': ?id,
@@ -138,6 +185,8 @@ class CareMedication {
         'end_date': ?endDate,
         'instructions': ?instructions,
         'prescription_file_id': ?prescriptionFileId,
+        'frequency': frequency,
+        if (frequency == 'WEEKLY') 'days_of_week': ([...daysOfWeek]..sort()),
       };
 }
 
@@ -247,7 +296,10 @@ class CarePlan {
     this.dietNotes,
     this.dos,
     this.donts,
+    this.nightChecks = 'AUTO',
     this.changes = const [],
+    this.createdByRole,
+    this.createdByName,
   })  : patient = patient ?? CarePatient(),
         medications = medications ?? [],
         vitals = vitals ?? [],
@@ -263,7 +315,10 @@ class CarePlan {
         dietNotes: _str(j['diet_notes']),
         dos: _str(j['dos']),
         donts: _str(j['donts']),
+        nightChecks: switch (j['night_checks']) { true => true, false => false, _ => 'AUTO' },
         changes: CareChange.list(j['changes']),
+        createdByRole: _str(j['created_by_role']),
+        createdByName: _str(j['created_by_name']),
       );
 
   String? id;
@@ -275,7 +330,16 @@ class CarePlan {
   String? dietNotes;
   String? dos;
   String? donts;
+
+  /// `true`, `false` or `"AUTO"` (on for 24-hour duties and night shifts).
+  Object nightChecks;
   final List<CareChange> changes;
+
+  /// RM / BM / ADMIN when HomeGenny edited this version.
+  final String? createdByRole;
+  final String? createdByName;
+
+  bool get editedByHomeGenny => careEditedByHomeGenny(createdByRole);
 
   /// The `PUT …/plan` body — always the whole plan.
   Map<String, dynamic> toJson() => {
@@ -286,8 +350,12 @@ class CarePlan {
         'diet_notes': dietNotes ?? '',
         'dos': dos ?? '',
         'donts': donts ?? '',
+        'night_checks': nightChecks,
       };
 }
+
+/// "Edited by your HomeGenny RM" is shown when one of these roles saved.
+bool careEditedByHomeGenny(String? role) => role == 'RM' || role == 'BM' || role == 'ADMIN';
 
 /// One entry of `vital_types` — the checks the backend knows, with ranges.
 class VitalType {
@@ -339,11 +407,22 @@ class VitalType {
 }
 
 class CarePlanVersion {
-  const CarePlanVersion({required this.version, required this.status, this.createdAt, this.changes = const []});
+  const CarePlanVersion({
+    required this.version,
+    required this.status,
+    this.createdAt,
+    this.changes = const [],
+    this.createdByRole,
+    this.createdByName,
+  });
   final int version;
   final String status;
   final DateTime? createdAt;
   final List<CareChange> changes;
+  final String? createdByRole;
+  final String? createdByName;
+
+  bool get editedByHomeGenny => careEditedByHomeGenny(createdByRole);
 }
 
 /// `GET /care/placements/:pid/plan`.
@@ -373,6 +452,8 @@ class CarePlanView {
             status: '${v['status'] ?? ''}',
             createdAt: DateTime.tryParse('${v['created_at'] ?? ''}')?.toLocal(),
             changes: CareChange.list(v['changes']),
+            createdByRole: _str(v['created_by_role']),
+            createdByName: _str(v['created_by_name']),
           ),
       ],
       vitalTypes: types.isEmpty ? VitalType.fallback : types,
@@ -418,6 +499,16 @@ class CareTask {
     this.photoFileIds = const [],
     this.doneAt,
     this.target = const {},
+    this.windowStart,
+    this.windowEnd,
+    this.dueSoon = false,
+    this.acknowledgedAt,
+    this.reminderCount = 0,
+    this.flags = const [],
+    this.reviewStatus = 'NONE',
+    this.consumption,
+    this.notConsumedReason,
+    this.proof,
   });
 
   factory CareTask.fromJson(Map<String, dynamic> j) => CareTask(
@@ -435,12 +526,22 @@ class CareTask {
         photoFileIds: _strings(j['photo_file_ids']),
         doneAt: DateTime.tryParse('${j['done_at'] ?? ''}')?.toLocal(),
         target: _map(j['target']),
+        windowStart: DateTime.tryParse('${j['window_start'] ?? ''}'),
+        windowEnd: DateTime.tryParse('${j['window_end'] ?? ''}'),
+        dueSoon: j['due_soon'] == true,
+        acknowledgedAt: DateTime.tryParse('${j['acknowledged_at'] ?? ''}'),
+        reminderCount: _num(j['reminder_count'])?.toInt() ?? 0,
+        flags: _strings(j['flags']),
+        reviewStatus: _str(j['review_status']) ?? 'NONE',
+        consumption: _str(j['consumption']),
+        notConsumedReason: _str(j['not_consumed_reason']),
+        proof: j['proof'] is Map<String, dynamic> ? CareProof.fromJson(j['proof'] as Map<String, dynamic>) : null,
       );
 
   final String id;
   final String date;
 
-  /// MEDICATION / VITAL / ACTIVITY.
+  /// MEDICATION / VITAL / ACTIVITY / MEAL / NIGHT_CHECK / PATIENT_CHECKIN.
   final String type;
   final String? itemId;
   final String title;
@@ -459,9 +560,47 @@ class CareTask {
   /// food_relation, instructions, prescription_file_id.
   final Map<String, dynamic> target;
 
+  /// When proof photos are accepted (UTC).
+  final DateTime? windowStart;
+  final DateTime? windowEnd;
+
+  /// Within 15 min of the time and not done.
+  final bool dueSoon;
+  final DateTime? acknowledgedAt;
+  final int reminderCount;
+
+  /// LATE, PARTIAL_PROOF, GPS_MISMATCH, OUTSIDE_WINDOW, MISSED.
+  final List<String> flags;
+
+  /// NONE, PENDING (RM will check), APPROVED, ESCALATED, EXCEPTION.
+  final String reviewStatus;
+
+  /// Meals: FULL, PARTIAL or NOT_CONSUMED.
+  final String? consumption;
+  final String? notConsumedReason;
+
+  /// Null on servers without care proof — then nothing is required.
+  final CareProof? proof;
+
+  bool get isOpen => status == CareTaskStatus.pending || status == CareTaskStatus.missed;
+  bool get isMeal => type == 'MEAL';
+  bool get isMedication => type == 'MEDICATION';
+  bool get isNightCheck => type == 'NIGHT_CHECK';
+  bool get isCheckin => type == 'PATIENT_CHECKIN';
+  bool get underReview => reviewStatus == 'PENDING';
+
+  /// Reminders go out for medicines and readings; "Seen" stops the repeats.
+  bool get canAcknowledge =>
+      (isMedication || isVital) && isOpen && acknowledgedAt == null && (reminderCount > 0 || dueSoon);
+
+  /// Photos still to take, in order (empty when nothing is required).
+  List<String> get missingProof => proof?.missing ?? const [];
+
+  bool get proofComplete => proof?.complete ?? true;
+
   bool get isVital => type == 'VITAL';
   bool get isBp => target['type'] == 'BP';
-  bool get isLate => value['late'] == true;
+  bool get isLate => value['late'] == true || flags.contains(CareFlag.late);
 
   /// "190/125 mmHg", "112 mg/dL", or null when there's no reading.
   String? get reading {
@@ -673,6 +812,8 @@ class StaffCarePlacement {
     this.summary = const CareSummary(),
     this.tasks = const [],
     this.report,
+    this.foodChart,
+    this.allergyAckRequired = false,
   });
 
   factory StaffCarePlacement.fromJson(Map<String, dynamic> j) {
@@ -689,6 +830,8 @@ class StaffCarePlacement {
       summary: CareSummary.fromJson(_map(j['summary'])),
       tasks: [for (final t in _maps(j['tasks'])) CareTask.fromJson(t)],
       report: j['report'] is Map<String, dynamic> ? CareReport.fromJson(j['report'] as Map<String, dynamic>) : null,
+      foodChart: FoodChart.maybe(j['food_chart']),
+      allergyAckRequired: j['allergy_ack_required'] == true,
     );
   }
 
@@ -705,7 +848,14 @@ class StaffCarePlacement {
   final List<CareTask> tasks;
   final CareReport? report;
 
+  /// What must never / should not be given (allergies, restrictions).
+  final FoodChart? foodChart;
+
+  /// First open of the day, and again after every food profile change.
+  final bool allergyAckRequired;
+
   bool get hasPlan => planId != null;
+  bool get needsFoodAck => allergyAckRequired && foodChart != null;
 }
 
 class StaffCareToday {
@@ -720,15 +870,50 @@ class StaffCareToday {
 
 /// `POST /care-files` result.
 class CareFile {
-  const CareFile({required this.id, required this.kind, this.mimeType, this.name});
+  const CareFile({
+    required this.id,
+    required this.kind,
+    this.mimeType,
+    this.name,
+    this.url,
+    this.taskId,
+    this.tag,
+    this.capturedAt,
+    this.distanceM,
+    this.homeKnown = false,
+    this.flagsAdded = const [],
+  });
   factory CareFile.fromJson(Map<String, dynamic> j) => CareFile(
         id: '${j['id'] ?? ''}',
         kind: '${j['kind'] ?? ''}',
         mimeType: _str(j['mime_type']),
         name: _str(j['name']),
+        url: _str(j['url']),
+        taskId: _str(j['task_id']),
+        tag: _str(j['tag']),
+        capturedAt: DateTime.tryParse('${j['captured_at'] ?? ''}'),
+        distanceM: _num(j['distance_m'])?.round(),
+        homeKnown: j['home_known'] == true,
+        flagsAdded: _strings(j['flags_added']),
       );
   final String id;
   final String kind;
   final String? mimeType;
   final String? name;
+  final String? url;
+  final String? taskId;
+  final String? tag;
+  final DateTime? capturedAt;
+  final int? distanceM;
+  final bool homeKnown;
+
+  /// GPS_MISMATCH / OUTSIDE_WINDOW — the photo is kept; the RM will check.
+  final List<String> flagsAdded;
+
+  /// What to tell the caretaker after a proof upload.
+  String get savedMessage {
+    if (flagsAdded.contains(CareFlag.gpsMismatch)) return 'Saved — location does not match the house';
+    if (flagsAdded.contains(CareFlag.outsideWindow)) return 'Saved — taken after the task\'s time';
+    return 'Photo saved';
+  }
 }

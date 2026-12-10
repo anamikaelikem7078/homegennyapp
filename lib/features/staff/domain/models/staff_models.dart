@@ -975,7 +975,12 @@ class CheckInResult {
     this.atHome,
     this.locationIntervalSec,
     this.worked,
+    this.patientCheckinTaskId,
   });
+
+  /// The day's "Photo of the patient" task, created at check-in. Null when
+  /// already checked in (the task is in today's care list instead).
+  final String? patientCheckinTaskId;
 
   final bool success;
   final String attendanceId;

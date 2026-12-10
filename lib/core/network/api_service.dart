@@ -58,8 +58,8 @@ abstract class BaseRemoteDataSource {
     return _extractData(response);
   }
 
-  Future<Map<String, dynamic>> deleteJson(String path) async {
-    final response = await _dio.delete<dynamic>(path);
+  Future<Map<String, dynamic>> deleteJson(String path, {Map<String, dynamic>? data}) async {
+    final response = await _dio.delete<dynamic>(path, data: data);
     return _extractData(response);
   }
 

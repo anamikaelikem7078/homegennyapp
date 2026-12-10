@@ -10,6 +10,7 @@ import 'core/presentation/responsive_frame.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
+import 'features/care/presentation/care_push.dart';
 /// Root application widget.
 class HomeGennyApp extends ConsumerWidget {
   const HomeGennyApp({super.key});
@@ -34,8 +35,9 @@ class HomeGennyApp extends ConsumerWidget {
         themeMode: themeMode,
         locale: locale,
         routerConfig: router,
-        builder: (context, routerChild) =>
-            AppWrapper(child: routerChild ?? const SizedBox.shrink()),
+        builder: (context, routerChild) => CarePushBinder(
+          child: AppWrapper(child: routerChild ?? const SizedBox.shrink()),
+        ),
         localizationsDelegates: const [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,

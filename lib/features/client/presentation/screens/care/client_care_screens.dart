@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,7 @@ import '../../../../care/presentation/care_providers.dart';
 import '../../../../care/presentation/care_widgets.dart';
 import '../../../domain/models/client_models.dart';
 import '../../navigation/client_routes.dart';
+import 'client_care_proof_screens.dart';
 
 void _backOr(BuildContext context, String fallback) {
   if (context.canPop()) {
@@ -128,6 +130,7 @@ class _ClientCareScreenState extends ConsumerState<ClientCareScreen> {
       onRefresh: () async {
         ref.invalidate(carePlanProvider(pid));
         ref.invalidate(careDayProvider((pid: pid, date: _date)));
+        ref.invalidate(careSummaryProvider((pid: pid, date: _date)));
       },
       actions: [
         DsPageAction(
@@ -168,6 +171,8 @@ class _ClientCareScreenState extends ConsumerState<ClientCareScreen> {
           dayAsync,
           onRetry: () => ref.invalidate(careDayProvider((pid: pid, date: _date))),
           builder: (day) => [
+            ClientMissedDoseBanner(tasks: day.tasks),
+            if (day.tasks.isNotEmpty) ClientDailySummaryCard(placementId: pid, date: _date),
             if (day.tasks.isEmpty)
               DsEmptyBlock(
                 icon: Icons.checklist_rounded,
@@ -186,6 +191,8 @@ class _ClientCareScreenState extends ConsumerState<ClientCareScreen> {
               const DsNote(text: 'The caretaker has not filled in the report for this day yet.')
             else
               CareReportView(report: day.report!),
+            const DsSection('Proof and reports'),
+            ClientCareProofLinks(placementId: pid),
           ],
         ),
       ],
@@ -450,6 +457,11 @@ class _CarePlanEditorState extends ConsumerState<_CarePlanEditor> {
         onPressed: _saving ? null : _save,
       ),
       body: [
+        if (view.plan?.editedByHomeGenny ?? false)
+          DsNote(
+            tone: DsNoteTone.info,
+            text: 'Edited by your HomeGenny RM${view.plan!.createdByName != null ? ' (${view.plan!.createdByName})' : ''}.',
+          ),
         if (view.plan != null)
           DsNote(
             tone: view.staffAcknowledgedAt != null ? DsNoteTone.success : DsNoteTone.warning,
@@ -509,6 +521,7 @@ class _CarePlanEditorState extends ConsumerState<_CarePlanEditor> {
               title: m.summary,
               subtitle: [
                 m.times.join(', '),
+                m.scheduleText,
                 carePretty(m.route),
                 if (m.foodRelation != 'ANY') '${carePretty(m.foodRelation)} food',
                 if (m.prescriptionFileId != null) 'Prescription ✓',
@@ -544,6 +557,19 @@ class _CarePlanEditorState extends ConsumerState<_CarePlanEditor> {
           ),
         CareAddButton(label: 'Add activity', onTap: () => _editActivity()),
 
+        const DsSection('Night checks'),
+        _ChoiceRow(
+          label: 'Checks at 22:00, 00:00, 02:00, 04:00 and 06:00, each with a photo',
+          values: const ['AUTO', 'ON', 'OFF'],
+          selected: switch (p.nightChecks) { true => 'ON', false => 'OFF', _ => 'AUTO' },
+          onChanged: (v) => setState(() => p.nightChecks = switch (v) { 'ON' => true, 'OFF' => false, _ => 'AUTO' }),
+        ),
+        if (p.nightChecks == 'AUTO')
+          const Padding(
+            padding: EdgeInsets.only(bottom: 4),
+            child: DsNote(text: 'Auto: on for 24-hour duties and night shifts.'),
+          ),
+
         const DsSection('Notes'),
         DsLabeledField(label: 'Diet', controller: _diet, icon: Icons.restaurant_rounded, hint: 'e.g. Low salt', optional: true, maxLines: 3, textCapitalization: TextCapitalization.sentences),
         const SizedBox(height: 12),
@@ -578,6 +604,11 @@ class DsExpandableVersion extends StatelessWidget {
               'Version ${version.version}${version.createdAt != null ? ' · ${_shortDate(careYmd(version.createdAt!))}' : ''}',
               style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800, color: AppColors.lightTextPrimary),
             ),
+            if (version.editedByHomeGenny)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 2),
+                child: DsPill('Edited by your HomeGenny RM', color: AppColors.primary, icon: Icons.verified_user_rounded),
+              ),
             for (final c in version.changes)
               Text('• ${c.text}', style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: AppColors.lightTextSecondary)),
           ],
@@ -781,14 +812,20 @@ class _MedicineSheetState extends ConsumerState<CareMedicineSheet> {
     final picked = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+      // On the web there is no path: the bytes come with the pick.
+      withData: kIsWeb,
     );
     final file = picked?.files.firstOrNull;
-    if (file?.path == null) return;
+    if (file == null) return;
+    final bytes = kIsWeb ? file.bytes : null;
+    final path = kIsWeb ? null : file.path;
+    if (bytes == null && path == null) return;
     setState(() => _uploading = true);
     final result = await ref.read(careApiProvider).uploadFile(
           placementId: placementId,
           kind: 'PRESCRIPTION',
-          path: file!.path!,
+          path: path,
+          bytes: bytes,
           filename: file.name,
         );
     if (!mounted) return;
@@ -805,6 +842,11 @@ class _MedicineSheetState extends ConsumerState<CareMedicineSheet> {
       context.showDsSnackBar('Please add the medicine name, dose and at least one time.', type: DsSnackBarType.warning);
       return;
     }
+    final problem = _m.scheduleProblem;
+    if (problem != null) {
+      context.showDsSnackBar(problem, type: DsSnackBarType.warning);
+      return;
+    }
     _m
       ..name = _name.text.trim()
       ..dose = _dose.text.trim()
@@ -812,6 +854,10 @@ class _MedicineSheetState extends ConsumerState<CareMedicineSheet> {
       ..instructions = t(_instructions);
     Navigator.of(context).pop(_m);
   }
+
+  /// Side by side on most phones, stacked on the narrowest.
+  Widget _flexible(BuildContext context, Widget child) =>
+      MediaQuery.sizeOf(context).width < 360 ? child : Expanded(child: child);
 
   @override
   Widget build(BuildContext context) => _Sheet(
@@ -832,19 +878,39 @@ class _MedicineSheetState extends ConsumerState<CareMedicineSheet> {
           const SizedBox(height: 12),
           _ChoiceRow(label: 'How it is given', values: CareEnums.routes, selected: _m.route, onChanged: (v) => setState(() => _m.route = v ?? 'ORAL')),
           _ChoiceRow(label: 'With food', values: CareEnums.foodRelations, selected: _m.foodRelation, onChanged: (v) => setState(() => _m.foodRelation = v ?? 'ANY')),
-          Row(
+          _FrequencyField(
+            frequency: _m.frequency,
+            days: _m.daysOfWeek,
+            onFrequency: (f) => setState(() {
+              _m.frequency = f;
+              // Every other day counts from its first day.
+              if (f == 'ALTERNATE') _m.startDate ??= careTodayIst();
+            }),
+            onDays: (d) => setState(() => _m.daysOfWeek = d),
+          ),
+          if (_m.frequency == 'ALTERNATE')
+            const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: DsNote(text: 'The start date is the first day it is given; then every other day.'),
+            ),
+          Flex(
+            direction: MediaQuery.sizeOf(context).width < 360 ? Axis.vertical : Axis.horizontal,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: MediaQuery.sizeOf(context).width < 360 ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: DsListCard(
+              _flexible(
+                context,
+                DsListCard(
                   icon: Icons.event_rounded,
                   title: _m.startDate ?? 'Start',
-                  subtitle: 'Start date',
+                  subtitle: _m.frequency == 'ALTERNATE' ? 'First day (required)' : 'Start date',
                   onTap: () => _pickDate(true),
                 ),
               ),
               const SizedBox(width: 10),
-              Expanded(
-                child: DsListCard(
+              _flexible(
+                context,
+                DsListCard(
                   icon: Icons.event_busy_rounded,
                   title: _m.endDate ?? 'No end',
                   subtitle: 'End date',
@@ -880,6 +946,51 @@ class _MedicineSheetState extends ConsumerState<CareMedicineSheet> {
                   ),
           ),
         ],
+      );
+}
+
+/// Every day / Every other day / Some days of the week, with Mon–Sun chips
+/// for the weekly case (1 = Monday … 7 = Sunday).
+class _FrequencyField extends StatelessWidget {
+  const _FrequencyField({required this.frequency, required this.days, required this.onFrequency, required this.onDays});
+  final String frequency;
+  final List<int> days;
+  final ValueChanged<String> onFrequency;
+  final ValueChanged<List<int>> onDays;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('How often', style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.lightTextPrimary)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final f in CareEnums.frequencies)
+                  DsChoiceChip(label: CareEnums.frequencyLabel(f), selected: frequency == f, onTap: () => onFrequency(f)),
+              ],
+            ),
+            if (frequency == 'WEEKLY') ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (var d = 1; d <= 7; d++)
+                    FilterChip(
+                      label: Text(CareEnums.weekdays[d - 1]),
+                      selected: days.contains(d),
+                      onSelected: (on) => onDays(on ? ([...days, d]..sort()) : ([...days]..remove(d))),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
       );
 }
 

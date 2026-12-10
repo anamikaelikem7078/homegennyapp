@@ -10,6 +10,9 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../../core/di/injection.dart';
 import '../../../../../core/maps/location_service.dart';
 import '../../../../../design_system/design_system.dart';
+import '../../../../care/domain/care_models.dart';
+import '../../../../care/presentation/care_proof_capture.dart';
+import '../../../../care/presentation/care_providers.dart';
 import '../../../data/services/location_sharing_service.dart';
 import '../../../domain/models/staff_models.dart';
 import '../../navigation/staff_routes.dart';
@@ -160,6 +163,11 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen> {
         } else {
           context.showDsSnackBar('Checked in$where', type: DsSnackBarType.success);
         }
+        // Right after check-in: the day's photo of the patient.
+        final taskId = data.patientCheckinTaskId;
+        final pid = data.placementId ?? _placementId ?? (placements.length == 1 ? placements.single.placementId : null);
+        if (taskId != null && pid != null) await _patientPhoto(taskId: taskId, placementId: pid);
+        if (!mounted) return;
         context.go(StaffRoutes.attendance);
       },
       onError: (failure) async {
@@ -169,6 +177,51 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen> {
         if (failure.message.contains('more than one house')) ref.invalidate(staffPlacementsTodayProvider);
         context.showDsSnackBar(failure.message, type: DsSnackBarType.error);
       },
+    );
+  }
+
+  /// "Photo of the patient": upload with tag PATIENT, then mark the task
+  /// done. Skipping leaves it in today's care checklist.
+  Future<void> _patientPhoto({required String taskId, required String placementId}) async {
+    final take = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => AlertDialog(
+        title: const Text('Photo of the patient'),
+        content: const Text('Take today\'s photo of the patient now. It is shown to the family as proof of your visit.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Later')),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(c, true),
+            icon: const Icon(Icons.photo_camera_rounded),
+            label: const Text('Take photo'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (take != true) {
+      context.showDsSnackBar('You can take the patient photo from Today\'s care.', type: DsSnackBarType.info);
+      return;
+    }
+    final task = CareTask(
+      id: taskId,
+      date: careTodayIst(),
+      type: 'PATIENT_CHECKIN',
+      title: 'Photo of the patient',
+      time: '',
+      status: CareTaskStatus.pending,
+    );
+    final file = await captureTaskProof(context, ref, placementId: placementId, task: task, tag: ProofTag.patient);
+    if (file == null || !mounted) return;
+    final done = await ref.read(careApiProvider).markTaskDone(taskId);
+    if (!mounted) return;
+    done.fold(
+      onSuccess: (_) {
+        ref.invalidate(staffCareTodayProvider);
+        context.showDsSnackBar('Patient photo saved', type: DsSnackBarType.success);
+      },
+      onError: (f) => context.showDsSnackBar(f.message, type: DsSnackBarType.error),
     );
   }
 

@@ -102,6 +102,10 @@ class _CookPlacementView extends ConsumerWidget {
   final bool multiple;
 
   Future<void> _log(BuildContext context, WidgetRef ref, CookMealSlot slot) async {
+    if (placement.needsFoodAck) {
+      context.showDsSnackBar('Read today\'s food chart and acknowledge the allergies first.', type: DsSnackBarType.warning);
+      return;
+    }
     final ok = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => StaffLogMealScreen(placementId: placement.placementId, slot: slot)),
     );
@@ -116,6 +120,7 @@ class _CookPlacementView extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (multiple) DsSection(p.clientName),
+        if (p.needsFoodAck) _CookFoodGate(placement: p),
         _FoodProfileCard(profile: p.foodProfile),
         const SizedBox(height: 10),
         Row(
@@ -148,6 +153,46 @@ class _CookPlacementView extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Today's food chart with "I have read and understood".
+class _CookFoodGate extends ConsumerStatefulWidget {
+  const _CookFoodGate({required this.placement});
+  final CookPlacement placement;
+
+  @override
+  ConsumerState<_CookFoodGate> createState() => _CookFoodGateState();
+}
+
+class _CookFoodGateState extends ConsumerState<_CookFoodGate> {
+  bool _busy = false;
+
+  Future<void> _ack() async {
+    final chart = widget.placement.foodChart!;
+    setState(() => _busy = true);
+    final result = await ref.read(careApiProvider).allergyAck(placementId: widget.placement.placementId, profileVersion: chart.version);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    result.fold(
+      onSuccess: (_) {
+        context.showDsSnackBar('Thank you — food chart acknowledged for today', type: DsSnackBarType.success);
+        ref.invalidate(cookTodayProvider);
+      },
+      onError: (f) {
+        // 409: the profile changed meanwhile — reload and show the new version.
+        context.showDsSnackBar(f.message, type: f.code == '409' ? DsSnackBarType.warning : DsSnackBarType.error);
+        if (f.code == '409') ref.invalidate(cookTodayProvider);
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => FoodSafetyPanel(
+        chart: widget.placement.foodChart!,
+        clientName: widget.placement.clientName,
+        busy: _busy,
+        onAcknowledge: _ack,
+      );
 }
 
 /// The household profile; allergies in red.

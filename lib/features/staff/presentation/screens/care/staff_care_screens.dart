@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../../design_system/design_system.dart';
 import '../../../../care/domain/care_models.dart';
+import '../../../../care/presentation/care_proof_capture.dart';
 import '../../../../care/presentation/care_providers.dart';
 import '../../../../care/presentation/care_widgets.dart';
 import '../../navigation/staff_routes.dart';
@@ -52,16 +53,28 @@ class StaffCareHomeCard extends ConsumerWidget {
     final done = today.placements.fold<int>(0, (s, p) => s + p.summary.done);
     final total = today.placements.fold<int>(0, (s, p) => s + p.summary.total);
     final missed = today.placements.fold<int>(0, (s, p) => s + p.summary.missed);
+    final foodAck = today.placements.any((p) => p.needsFoodAck);
+    final dueSoon = today.placements.expand((p) => p.tasks).where((t) => t.dueSoon && t.isOpen).length;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: DsListCard(
-        icon: unread > 0 ? Icons.mark_email_unread_rounded : Icons.checklist_rounded,
-        iconColor: unread > 0 || missed > 0 ? AppColors.error : AppColors.success,
+        icon: unread > 0
+            ? Icons.mark_email_unread_rounded
+            : foodAck
+                ? Icons.health_and_safety_rounded
+                : Icons.checklist_rounded,
+        iconColor: unread > 0 || missed > 0 || foodAck ? AppColors.error : AppColors.success,
         title: 'Today\'s care checklist',
         subtitle: unread > 0
             ? 'The care plan has changed — please read it first'
-            : '$done of $total done${missed > 0 ? ' · $missed missed' : ''}',
+            : foodAck
+                ? 'Read today\'s food chart first'
+                : [
+                    '$done of $total done',
+                    if (missed > 0) '$missed missed',
+                    if (dueSoon > 0) '$dueSoon due soon',
+                  ].join(' · '),
         margin: EdgeInsets.zero,
         onTap: () => context.push(StaffRoutes.careToday),
         trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.primary),
@@ -97,7 +110,17 @@ class StaffCareTodayScreen extends ConsumerWidget {
               ),
             ];
           }
-          return [for (final p in today.placements) _PlacementChecklist(placement: p, multiple: today.placements.length > 1)];
+          return [
+            DsListCard(
+              icon: Icons.emoji_events_rounded,
+              title: 'My score',
+              subtitle: 'Tasks done with photo proof, last 7 days',
+              onTap: () => context.push(StaffRoutes.careScore),
+              trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.primary),
+            ),
+            const SizedBox(height: 12),
+            for (final p in today.placements) _PlacementChecklist(placement: p, multiple: today.placements.length > 1),
+          ];
         },
       ),
     );
@@ -117,16 +140,124 @@ class _PlacementChecklistState extends ConsumerState<_PlacementChecklist> {
   /// Staff can fill today or yesterday only.
   bool _yesterday = false;
   String? _busyTask;
+  bool _acking = false;
+
+  /// Each action returns the whole task: shown at once, before the refresh.
+  final Map<String, CareTask> _updated = {};
+
+  /// Tasks with a video uploaded where one may replace the photos.
+  final Set<String> _videoDone = {};
+
+  @override
+  void didUpdateWidget(covariant _PlacementChecklist old) {
+    super.didUpdateWidget(old);
+    // Fresh data from the server replaces the local copies.
+    if (old.placement != widget.placement) _updated.clear();
+  }
 
   void _refresh() {
     ref.invalidate(staffCareTodayProvider);
     ref.invalidate(careDayProvider);
   }
 
+  void _show(CareTask t) => setState(() => _updated[t.id] = t);
+
+  Future<void> _ackFoodChart(FoodChart chart) async {
+    setState(() => _acking = true);
+    final result = await ref.read(careApiProvider).allergyAck(placementId: widget.placement.placementId, profileVersion: chart.version);
+    if (!mounted) return;
+    setState(() => _acking = false);
+    result.fold(
+      onSuccess: (_) {
+        HapticFeedback.mediumImpact();
+        context.showDsSnackBar('Thank you — food chart acknowledged for today', type: DsSnackBarType.success);
+        _refresh();
+      },
+      onError: (f) {
+        // 409: the family changed the profile meanwhile — reload and show it again.
+        context.showDsSnackBar(f.message, type: f.code == '409' ? DsSnackBarType.warning : DsSnackBarType.error);
+        if (f.code == '409') _refresh();
+      },
+    );
+  }
+
+  Future<void> _photo(CareTask t, String tag, {bool video = false}) async {
+    setState(() => _busyTask = t.id);
+    final file = await captureTaskProof(context, ref, placementId: widget.placement.placementId, task: t, tag: tag, video: video);
+    if (!mounted) return;
+    setState(() {
+      _busyTask = null;
+      if (file != null && video) _videoDone.add(t.id);
+    });
+    if (file != null) _refresh();
+  }
+
+  Future<void> _seen(CareTask t) async {
+    setState(() => _busyTask = t.id);
+    final result = await ref.read(careApiProvider).ackTask(t.id);
+    if (!mounted) return;
+    setState(() => _busyTask = null);
+    result.fold(
+      onSuccess: _show,
+      onError: (f) => context.showDsSnackBar(f.message, type: DsSnackBarType.error),
+    );
+  }
+
+  Future<void> _notEaten(CareTask t) async {
+    final r = await showModalBottomSheet<({String reason, String? notes})>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const _NotEatenSheet(),
+    );
+    if (r == null || !mounted) return;
+    setState(() => _busyTask = t.id);
+    final result = await ref.read(careApiProvider).mealNotConsumed(t.id, reason: r.reason, notes: r.notes);
+    if (!mounted) return;
+    setState(() => _busyTask = null);
+    result.fold(
+      onSuccess: (task) {
+        _show(task);
+        context.showDsSnackBar('Saved — the family has been told', type: DsSnackBarType.success);
+        _refresh();
+      },
+      onError: (f) => context.showDsSnackBar(f.message, type: DsSnackBarType.error),
+    );
+  }
+
+  Future<void> _doneWithoutPhoto(CareTask t) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Mark done without the photo?'),
+        content: const Text(
+          'The task is saved as "Photo missing" and your RM will check it. It counts against your score until the RM approves it.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Mark done')),
+        ],
+      ),
+    );
+    if (ok == true && mounted) await _done(t);
+  }
+
   Future<void> _done(CareTask t) async {
     Map<String, dynamic>? value;
     String? notes;
-    if (t.isVital) {
+    String? consumption;
+    if (t.isMeal) {
+      final c = await showModalBottomSheet<({String consumption, String? notes})>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => _MealDoneSheet(task: t),
+      );
+      if (c == null) return;
+      consumption = c.consumption;
+      notes = c.notes;
+    }
+    if (t.isVital && mounted) {
       final r = await showModalBottomSheet<_Reading>(
         context: context,
         isScrollControlled: true,
@@ -137,16 +268,25 @@ class _PlacementChecklistState extends ConsumerState<_PlacementChecklist> {
       value = r.value;
       notes = r.notes;
     }
+    if (!mounted) return;
     setState(() => _busyTask = t.id);
-    final result = await ref.read(careApiProvider).markTaskDone(t.id, value: value, notes: notes);
+    final result = await ref.read(careApiProvider).markTaskDone(t.id, value: value, notes: notes, consumption: consumption);
     if (!mounted) return;
     setState(() => _busyTask = null);
     result.fold(
       onSuccess: (done) {
         HapticFeedback.mediumImpact();
+        _show(done);
+        final partial = done.flags.contains(CareFlag.partialProof);
         context.showDsSnackBar(
-          done.outOfRange ? 'Saved. This reading is outside the safe range — the family and RM have been told.' : 'Done',
-          type: done.outOfRange ? DsSnackBarType.warning : DsSnackBarType.success,
+          done.outOfRange
+              ? 'Saved. This reading is outside the safe range — the family and RM have been told.'
+              : partial
+                  ? 'Done — saved without all the photos; your RM will check it.'
+                  : done.flags.contains(CareFlag.late)
+                      ? 'Done (late)'
+                      : 'Done',
+          type: done.outOfRange || partial ? DsSnackBarType.warning : DsSnackBarType.success,
         );
         _refresh();
       },
@@ -168,28 +308,78 @@ class _PlacementChecklistState extends ConsumerState<_PlacementChecklist> {
     if (!mounted) return;
     setState(() => _busyTask = null);
     result.fold(
-      onSuccess: (_) => _refresh(),
+      onSuccess: (task) {
+        _show(task);
+        context.showDsSnackBar('Skipped — your RM will check it', type: DsSnackBarType.info);
+        _refresh();
+      },
       onError: (f) => context.showDsSnackBar(f.message, type: DsSnackBarType.error),
     );
   }
 
-  Widget? _actions(CareTask t) {
-    if (t.status == CareTaskStatus.done || t.status == CareTaskStatus.skipped) return null;
+  /// Photo buttons first (one per missing photo), then Done — enabled only
+  /// when nothing is missing — and the secondary actions.
+  Widget? _actions(CareTask t, {required bool today}) {
+    if (!t.isOpen) return null;
     final busy = _busyTask == t.id;
-    return Row(
+    final missing = t.missingProof;
+    final ready = t.proofComplete || _videoDone.contains(t.id);
+    final nextTag = missing.isEmpty ? null : missing.first;
+    final videoOk = t.proof?.videoInstead == true && !_videoDone.contains(t.id);
+    final secondary = <Widget>[
+      if (t.canAcknowledge) DsOutlineButton(label: 'Seen', onPressed: busy ? null : () => _seen(t)),
+      if (t.isMeal) DsOutlineButton(label: 'Not eaten', onPressed: busy ? null : () => _notEaten(t)),
+      DsOutlineButton(label: 'Skip', onPressed: busy ? null : () => _skip(t)),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          flex: 2,
-          child: DsGradientButton(
-            label: t.isVital ? 'Enter reading' : 'Done',
-            icon: t.isVital ? Icons.dialpad_rounded : Icons.check_rounded,
+        if (nextTag != null && !ready && today) ...[
+          DsGradientButton(
+            label: 'Take ${ProofTag.label(nextTag).toLowerCase()}${missing.length > 1 ? ' (${missing.length} to go)' : ''}',
+            icon: Icons.photo_camera_rounded,
             isLoading: busy,
-            onPressed: busy ? null : () => _done(t),
+            onPressed: busy ? null : () => _photo(t, nextTag),
           ),
+          if (videoOk) ...[
+            const SizedBox(height: 8),
+            DsOutlineButton(label: 'Record one video instead', onPressed: busy ? null : () => _photo(t, nextTag, video: true)),
+          ],
+          const SizedBox(height: 8),
+        ],
+        DsGradientButton(
+          label: t.isVital ? 'Enter reading' : 'Mark done',
+          icon: t.isVital ? Icons.dialpad_rounded : Icons.check_rounded,
+          isLoading: busy && (ready || nextTag == null),
+          onPressed: busy || !ready ? null : () => _done(t),
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: DsOutlineButton(label: 'Skip', onPressed: busy ? null : () => _skip(t)),
+        if (!ready) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'Add the photos first, then mark done.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.lightTextSecondary),
+            ),
+          ),
+          // The server decides: accepted and flagged for the RM while photo
+          // proof is optional, refused with its message once it is required.
+          Center(
+            child: TextButton(
+              onPressed: busy ? null : () => _doneWithoutPhoto(t),
+              child: const Text('Done without photo'),
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            for (var i = 0; i < secondary.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(child: secondary[i]),
+            ],
+          ],
         ),
       ],
     );
@@ -199,7 +389,11 @@ class _PlacementChecklistState extends ConsumerState<_PlacementChecklist> {
   Widget build(BuildContext context) {
     final p = widget.placement;
     final dayAsync = _yesterday ? ref.watch(careDayProvider((pid: p.placementId, date: careYesterdayIst()))) : null;
-    final tasks = _yesterday ? (dayAsync?.valueOrNull?.tasks ?? const <CareTask>[]) : p.tasks;
+    final tasks = [
+      for (final t in _yesterday ? (dayAsync?.valueOrNull?.tasks ?? const <CareTask>[]) : p.tasks) _updated[t.id] ?? t,
+    ];
+    final gated = !_yesterday && p.needsFoodAck;
+    final neverGive = p.foodChart?.redText;
     final summary = _yesterday ? (dayAsync?.valueOrNull?.summary ?? const CareSummary()) : p.summary;
     final report = _yesterday ? dayAsync?.valueOrNull?.report : p.report;
     final date = _yesterday ? careYesterdayIst() : careTodayIst();
@@ -214,12 +408,20 @@ class _PlacementChecklistState extends ConsumerState<_PlacementChecklist> {
             onRead: () => _markPlanRead(context, ref, p.planId!),
             onOpen: () => context.push(StaffRoutes.carePlan(p.placementId)),
           ),
-        Row(
+        if (gated)
+          FoodSafetyPanel(
+            chart: p.foodChart!,
+            clientName: p.clientName,
+            busy: _acking,
+            onAcknowledge: () => _ackFoodChart(p.foodChart!),
+          ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             DsChoiceChip(label: 'Today', selected: !_yesterday, onTap: () => setState(() => _yesterday = false)),
-            const SizedBox(width: 8),
             DsChoiceChip(label: 'Yesterday', selected: _yesterday, onTap: () => setState(() => _yesterday = true)),
-            const Spacer(),
             if (p.hasPlan)
               TextButton.icon(
                 onPressed: () => context.push(StaffRoutes.carePlan(p.placementId)),
@@ -230,7 +432,12 @@ class _PlacementChecklistState extends ConsumerState<_PlacementChecklist> {
         ),
         const SizedBox(height: 10),
         if (dayAsync?.isLoading ?? false) const LinearProgressIndicator(),
-        if (tasks.isEmpty)
+        if (gated)
+          const DsNote(
+            tone: DsNoteTone.warning,
+            text: 'Read today\'s food chart above and tap "I have read and understood" to open the checklist.',
+          )
+        else if (tasks.isEmpty)
           DsEmptyBlock(
             icon: Icons.event_available_rounded,
             title: 'Nothing on the list',
@@ -239,7 +446,13 @@ class _PlacementChecklistState extends ConsumerState<_PlacementChecklist> {
         else ...[
           CareSummaryRow(summary: summary),
           const SizedBox(height: 12),
-          for (final t in tasks) CareTaskTile(task: t, actions: _actions(t)),
+          for (final t in tasks)
+            CareTaskTile(
+              task: t,
+              neverGive: neverGive,
+              showProofChecklist: true,
+              actions: _actions(t, today: !_yesterday),
+            ),
         ],
         const SizedBox(height: 8),
         DsListCard(
@@ -305,6 +518,145 @@ class _PlanChangedBanner extends StatelessWidget {
       );
 }
 
+/// Meal done: Full (default) or Partial, with an optional note.
+class _MealDoneSheet extends StatefulWidget {
+  const _MealDoneSheet({required this.task});
+  final CareTask task;
+
+  @override
+  State<_MealDoneSheet> createState() => _MealDoneSheetState();
+}
+
+class _MealDoneSheetState extends State<_MealDoneSheet> {
+  String _consumption = 'FULL';
+  final _notes = TextEditingController();
+
+  @override
+  void dispose() {
+    _notes.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _SheetFrame(
+        title: widget.task.title,
+        children: [
+          Text('How much was eaten?', style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.lightTextPrimary)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              DsChoiceChip(label: 'Full', selected: _consumption == 'FULL', onTap: () => setState(() => _consumption = 'FULL')),
+              DsChoiceChip(label: 'Partial', selected: _consumption == 'PARTIAL', onTap: () => setState(() => _consumption = 'PARTIAL')),
+            ],
+          ),
+          const SizedBox(height: 12),
+          DsLabeledField(label: 'Note', controller: _notes, hint: 'e.g. Ate half', optional: true, textCapitalization: TextCapitalization.sentences),
+          const SizedBox(height: 16),
+          DsGradientButton(
+            label: 'Mark done',
+            icon: Icons.check_rounded,
+            onPressed: () => Navigator.of(context).pop((
+              consumption: _consumption,
+              notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+            )),
+          ),
+        ],
+      );
+}
+
+/// Meal not eaten: reason dropdown (Nausea · Refused · Fasting · Other);
+/// Other needs a note.
+class _NotEatenSheet extends StatefulWidget {
+  const _NotEatenSheet();
+
+  @override
+  State<_NotEatenSheet> createState() => _NotEatenSheetState();
+}
+
+class _NotEatenSheetState extends State<_NotEatenSheet> {
+  static const _reasons = {'NAUSEA': 'Nausea', 'REFUSED': 'Refused', 'FASTING': 'Fasting', 'OTHER': 'Other'};
+  String? _reason;
+  final _notes = TextEditingController();
+
+  @override
+  void dispose() {
+    _notes.dispose();
+    super.dispose();
+  }
+
+  bool get _ready => _reason != null && (_reason != 'OTHER' || _notes.text.trim().isNotEmpty);
+
+  @override
+  Widget build(BuildContext context) => _SheetFrame(
+        title: 'Meal not eaten',
+        children: [
+          DropdownButtonFormField<String>(
+            initialValue: _reason,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Why was it not eaten?'),
+            items: [for (final e in _reasons.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+            onChanged: (v) => setState(() => _reason = v),
+          ),
+          const SizedBox(height: 12),
+          DsLabeledField(
+            label: 'What happened',
+            controller: _notes,
+            hint: 'The family sees this',
+            optional: _reason != 'OTHER',
+            maxLines: 3,
+            minLines: 2,
+            textCapitalization: TextCapitalization.sentences,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 16),
+          DsGradientButton(
+            label: 'Save',
+            icon: Icons.check_rounded,
+            onPressed: !_ready
+                ? null
+                : () => Navigator.of(context).pop((
+                      reason: _reason!,
+                      notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+                    )),
+          ),
+        ],
+      );
+}
+
+/// White bottom-sheet frame that scrolls when the keyboard or a short
+/// screen leaves too little room.
+class _SheetFrame extends StatelessWidget {
+  const _SheetFrame({required this.title, required this.children});
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        child: Container(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+              children: [
+                Text(title, style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.lightTextPrimary)),
+                const SizedBox(height: 14),
+                ...children,
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
 typedef _Reading = ({Map<String, dynamic> value, String? notes});
 
 /// Number pad for a check. BP has two numbers. The reading turns red as
@@ -366,10 +718,12 @@ class _ReadingSheetState extends State<_ReadingSheet> {
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.92),
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
         child: SafeArea(
           top: false,
-          child: Column(
+          child: SingleChildScrollView(
+           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -410,6 +764,7 @@ class _ReadingSheetState extends State<_ReadingSheet> {
                         )),
               ),
             ],
+           ),
           ),
         ),
       ),
@@ -687,4 +1042,84 @@ class _StaffCareReportScreenState extends ConsumerState<StaffCareReportScreen> {
           ),
         ],
       );
+}
+
+// ---------------------------------------------------------------------------
+// My score
+// ---------------------------------------------------------------------------
+
+/// Tasks done with photo proof ÷ (closed − excused) × 100, per household,
+/// for the last 7 days.
+class StaffCareScoreScreen extends ConsumerWidget {
+  const StaffCareScoreScreen({super.key});
+
+  static const _days = 7;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(staffScoreProvider(_days));
+    return DsPage(
+      title: 'My score',
+      subtitle: 'Last $_days days',
+      onBack: () => _backOrHome(context),
+      onRefresh: () async => ref.invalidate(staffScoreProvider(_days)),
+      body: dsAsyncBody(
+        async,
+        onRetry: () => ref.invalidate(staffScoreProvider(_days)),
+        builder: (score) {
+          if (score.placements.isEmpty) {
+            return const [
+              DsEmptyBlock(
+                icon: Icons.emoji_events_rounded,
+                title: 'No score yet',
+                message: 'Your score appears once you have care tasks at a home.',
+              ),
+            ];
+          }
+          return [
+            for (final p in score.placements) ...[
+              if (score.placements.length > 1) DsSection(p.clientName),
+              CareScoreHero(
+                score: p.average,
+                caption: 'Tasks done with photo proof',
+                subtitle: score.placements.length > 1 ? null : p.clientName,
+              ),
+              const SizedBox(height: 12),
+              CareScoreBars(days: p.days),
+              const SizedBox(height: 12),
+              _TodayCounts(day: p.days.where((d) => d.date == careTodayIst()).firstOrNull),
+              const SizedBox(height: 18),
+            ],
+            const DsNote(
+              text: 'Score = tasks done with photo proof ÷ (closed tasks − tasks the RM excused) × 100. '
+                  'Missed and skipped tasks count as not done. Today keeps changing until the day ends.',
+            ),
+          ];
+        },
+      ),
+    );
+  }
+}
+
+class _TodayCounts extends StatelessWidget {
+  const _TodayCounts({required this.day});
+  final CareScoreDay? day;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = day;
+    if (d == null) return const SizedBox.shrink();
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        DsPill('Today: ${d.doneWithProof} with proof', color: AppColors.success, icon: Icons.photo_camera_rounded),
+        DsPill('${d.closed} of ${d.scheduled} closed', icon: Icons.checklist_rounded),
+        if (d.missed > 0) DsPill('${d.missed} missed', color: AppColors.error, icon: Icons.error_rounded),
+        if (d.skipped > 0) DsPill('${d.skipped} skipped', color: AppColors.lightTextSecondary),
+        if (d.flagged > 0) DsPill('${d.flagged} flagged', color: AppColors.warning, icon: Icons.flag_rounded),
+        if (d.excepted > 0) DsPill('${d.excepted} excused', color: AppColors.lightTextSecondary),
+      ],
+    );
+  }
 }
