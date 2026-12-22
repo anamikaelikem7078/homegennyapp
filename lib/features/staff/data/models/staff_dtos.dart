@@ -129,14 +129,27 @@ abstract final class StaffDtoCodec {
         'status': d.status.name, 'rejection_reason': d.rejectionReason,
       };
 
-  static StaffDocument decodeDocument(Map<String, dynamic> json) => StaffDocument(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        type: json['type'] as String,
-        uploadedAt: json['uploaded_at'] as String,
-        status: DocumentApprovalStatus.values.byName(json['status'] as String),
-        rejectionReason: json['rejection_reason'] as String?,
-      );
+  /// GET /staff/documents sends `{documents: [{id, type, status: "Pending
+  /// Verification" | "Rejected" | "Valid" …, uploadedAt, rejectionRemark}]}`
+  /// (QA R26, WP3.11). The older dummy shape (name, uploaded_at, lowercase
+  /// status, rejection_reason) still reads.
+  static StaffDocument decodeDocument(Map<String, dynamic> json) {
+    final raw = '${json['status'] ?? ''}'.toLowerCase();
+    final status = raw.contains('reject')
+        ? DocumentApprovalStatus.rejected
+        : raw.contains('pending') || raw.isEmpty
+            ? DocumentApprovalStatus.pending
+            : DocumentApprovalStatus.approved;
+    final type = '${json['type'] ?? json['name'] ?? 'Document'}';
+    return StaffDocument(
+      id: '${json['id'] ?? ''}',
+      name: '${json['name'] ?? type}',
+      type: type,
+      uploadedAt: '${json['uploaded_at'] ?? json['uploadedAt'] ?? ''}',
+      status: status,
+      rejectionReason: (json['rejection_reason'] ?? json['rejectionRemark']) as String?,
+    );
+  }
 
   // ── Attendance ── (matches GET /staff/attendance/history `history[]` item
   // exactly — snake_case check_in/check_out, lowercase status)
@@ -864,7 +877,7 @@ class StaffDocumentsPageDto {
   final int total;
 
   factory StaffDocumentsPageDto.fromJson(Map<String, dynamic> json) {
-    final items = (json['items'] as List<dynamic>? ?? [])
+    final items = ((json['documents'] ?? json['items']) as List<dynamic>? ?? [])
         .map((e) => StaffDtoCodec.decodeDocument(e as Map<String, dynamic>))
         .toList();
     return StaffDocumentsPageDto(
