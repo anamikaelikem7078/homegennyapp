@@ -50,6 +50,10 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
   DateTime? _startDate;
   TimeOfDay? _startTime;
   String _placementType = 'PERMANENT';
+  /// Hourly regular staff are booked until this date (WP4.2).
+  DateTime? _endDate;
+  /// From the household's food profile: shown, warned on, and sent with the request.
+  List<String> _allergies = [];
   // 24×7 live-in: a permanent placement on a 24-hour duty — the staff member
   // stays at the home round the clock and is billed per duty. Sent as
   // PERMANENT with shift_hours 24, which the server reads as live-in.
@@ -103,6 +107,86 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
   void initState() {
     super.initState();
     _prefillAddress();
+    _prefillFood();
+  }
+
+  /// Diet, family size and allergies come from the food profile the family
+  /// already filled in (WP4.2); they can still change them here.
+  Future<void> _prefillFood() async {
+    try {
+      final view = await ref.read(clientFoodProfileProvider.future);
+      final p = view.profile;
+      if (!mounted || p == null) return;
+      setState(() {
+        if (_dietType == null && _dietTypes.contains(p.dietType)) _dietType = p.dietType;
+        if (_familySize.text.trim().isEmpty && (p.familySize ?? 0) > 0) _familySize.text = '${p.familySize}';
+        if (_cuisines.text.trim().isEmpty && p.cuisines.isNotEmpty) _cuisines.text = p.cuisines.join(', ');
+        if (_healthConditions.text.trim().isEmpty && p.healthConditions.isNotEmpty) {
+          _healthConditions.text = p.healthConditions.map(_pretty).join(', ');
+        }
+        _allergies = {...p.allergies, ...p.intolerances}.where((a) => a.trim().isNotEmpty).toList();
+      });
+    } catch (_) {
+      // No food profile yet: the family fills the form in.
+    }
+  }
+
+  /// True once the family has typed or picked anything worth keeping.
+  bool get _dirty =>
+      _step > 0 ||
+      _series != null ||
+      _visitType != null ||
+      _patientAge.text.trim().isNotEmpty ||
+      _visitDishes.isNotEmpty ||
+      _notes.text.trim().isNotEmpty;
+
+  Future<bool> _confirmDiscard() async {
+    if (!_dirty) return true;
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Leave this request?'),
+        content: const Text('What you have filled in will be lost.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep editing')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Leave')),
+        ],
+      ),
+    );
+    return leave == true;
+  }
+
+  Future<void> _pickEndDate() async {
+    final first = _startDate ?? DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _endDate != null && !_endDate!.isBefore(first) ? _endDate! : first,
+      firstDate: DateTime(first.year, first.month, first.day),
+      lastDate: first.add(const Duration(days: 365)),
+    );
+    if (picked != null) setState(() => _endDate = picked);
+  }
+
+  /// "HH:mm" activity times that fall outside the staff's hours, worded for a message.
+  String? _activityOutsideShift() {
+    if (_startTime == null || _liveIn) return null;
+    final hours = _oneTime ? (_durationMin ?? 60) / 60 : (num.tryParse(_shiftHours.text.trim()) ?? 0);
+    if (hours <= 0 || hours >= 24) return null;
+    final start = _startTime!.hour * 60 + _startTime!.minute;
+    final len = (hours * 60).round();
+    String fmt(int m) => '${((m % 1440) ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+    for (final a in _careNeeds.activities) {
+      for (final t in a.times) {
+        final parts = t.split(':');
+        if (parts.length < 2) continue;
+        final m = (int.tryParse(parts[0]) ?? 0) * 60 + (int.tryParse(parts[1]) ?? 0);
+        if ((m - start + 1440) % 1440 > len) {
+          final name = a.title.isEmpty ? carePretty(a.type) : a.title;
+          return '"$name" at $t is outside the staff\'s hours (${fmt(start)}–${fmt(start + len)}). Change the time or the shift.';
+        }
+      }
+    }
+    return null;
   }
 
   /// The client only confirms or edits their saved address.
@@ -215,15 +299,27 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
           final hours = int.tryParse(_shiftHours.text.trim()) ?? 0;
           if (hours < 1) return 'Please enter the hours per day.';
           if (hours > 24) return 'A day has 24 hours — for round-the-clock staff choose 24×7 Live-in.';
+          if (_placementType == 'TEMPORARY') {
+            if (_endDate == null) return 'Please choose until when you need hourly staff.';
+            if (_endDate!.isBefore(DateTime(_startDate!.year, _startDate!.month, _startDate!.day))) {
+              return 'The end date cannot be before the start date.';
+            }
+          }
         }
       case 2:
         if (_isCare) {
-          if (int.tryParse(_patientAge.text.trim()) == null) return 'Please enter the patient\'s age.';
+          final age = int.tryParse(_patientAge.text.trim());
+          if (age == null) return 'Please enter the patient\'s age.';
+          if (age > 120) return 'Please check the patient\'s age (up to 120).';
+          final outside = _activityOutsideShift();
+          if (outside != null) return outside;
           if (_mobilityValue == null) return 'Please choose how the patient moves around.';
         }
         if (_isCook) {
           if (_dietType == null) return 'Please choose the diet type.';
-          if ((int.tryParse(_familySize.text.trim()) ?? 0) < 1) return 'Please enter how many people the cook feeds.';
+          final people = int.tryParse(_familySize.text.trim()) ?? 0;
+          if (people < 1) return 'Please enter how many people the cook feeds.';
+          if (people > 30) return 'A cook can be booked for up to 30 people.';
           if (_mealsPerDay.isEmpty) return 'Please choose at least one meal.';
           if (_oneTime && _visitDishes.isEmpty) return 'Please add at least one dish for the visit.';
           if (_oneTime && _durationMin != null && _visitDishes.length > BookingRules.maxDishes(_durationMin!)) {
@@ -249,9 +345,9 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
     }
   }
 
-  void _back() {
+  Future<void> _back() async {
     if (_step == 0) {
-      _backOrHome(context);
+      if (await _confirmDiscard() && mounted) _backOrHome(context);
     } else {
       setState(() => _step--);
     }
@@ -322,6 +418,7 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
         if (_patientGender != null) 'patient_gender': _patientGender,
         'conditions': _splitList(_conditions.text),
         'night_care': _nightCare,
+        if (_allergies.isNotEmpty) 'allergies': _allergies,
         // Medical duties only for SC — the backend refuses them for UC.
         if (_series == 'SC') 'medical_needs': _medical.toList(),
       },
@@ -331,6 +428,7 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
         'meals_per_day': [for (final m in _meals) if (_mealsPerDay.contains(m)) m],
         'cuisines': _splitList(_cuisines.text),
         'health_conditions': _splitList(_healthConditions.text),
+        if (_allergies.isNotEmpty) 'allergies': _allergies,
       },
     };
     final menu = _menuBody();
@@ -347,6 +445,7 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
       if (!_oneTime) ...{
         'placement_type': _liveIn ? 'PERMANENT' : _placementType,
         'shift_hours': _liveIn ? 24 : (num.tryParse(_shiftHours.text.trim()) ?? 8),
+        if (!_liveIn && _placementType == 'TEMPORARY' && _endDate != null) 'end_date': _ymd(_endDate!),
       },
       'address': _address.text.trim(),
       if (_pin != null) ...{'lat': _pin!.latitude, 'lng': _pin!.longitude},
@@ -405,9 +504,9 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
   Widget build(BuildContext context) {
     final last = _step == _steps.length - 1;
     return PopScope(
-      canPop: _step == 0,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _step--);
+        if (!didPop) _back();
       },
       child: DsPage(
         title: 'Request staff',
@@ -535,7 +634,7 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
           _gap(),
           if (_liveIn)
             const _LiveInNote()
-          else
+          else ...[
             DsLabeledField(
               label: 'Hours per day',
               controller: _shiftHours,
@@ -544,6 +643,16 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             ),
+            if (_placementType == 'TEMPORARY') ...[
+              _gap(),
+              _PickerLabel(icon: Icons.event_busy_rounded, label: 'Until', action: 'Calendar', onAction: _pickEndDate),
+              const SizedBox(height: 6),
+              Text(
+                _endDate == null ? 'Choose the last day you need hourly staff.' : 'Until ${_dayMonth(_ymd(_endDate!))}',
+                style: GoogleFonts.plusJakartaSans(fontSize: 13, color: _endDate == null ? AppColors.lightTextSecondary : null, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ],
         ],
         const DsSection('Staff'),
         _FieldLabel('How many staff?'),
@@ -707,8 +816,12 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
           icon: Icons.groups_rounded,
           hint: 'e.g. 4',
           keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(2)],
         ),
+        if (_allergies.isNotEmpty) ...[
+          _gap(),
+          _AllergyNote(allergies: _allergies),
+        ],
         _gap(),
         _FieldLabel('Meals each day'),
         _chips<List<String>>(
@@ -759,6 +872,7 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
         DishPicker(
           dishes: _visitDishes,
           meal: _mealForVisit,
+          allergies: _allergies,
           maxDishes: _durationMin == null ? null : BookingRules.maxDishes(_durationMin!),
           onChanged: (v) => setState(() => _visitDishes = v),
         ),
@@ -833,6 +947,7 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
             DishPicker(
               dishes: r.dishes,
               meal: r.meal,
+              allergies: _allergies,
               onChanged: (v) => setState(() => r.dishes = v),
             ),
           ],
@@ -886,7 +1001,8 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
         ? BookingRules.durationLabel(_durationMin ?? 60)
         : _liveIn
             ? '24×7 Live-in · stays round the clock'
-            : '${_placementType == 'TEMPORARY' ? 'Hourly' : 'Permanent'} · ${_shiftHours.text.trim()} h a day';
+            : '${_placementType == 'TEMPORARY' ? 'Hourly' : 'Permanent'} · ${_shiftHours.text.trim()} h a day'
+                '${_placementType == 'TEMPORARY' && _endDate != null ? ' · until ${_dayMonth(_ymd(_endDate!))}' : ''}';
     final care = _careNeeds;
     return [
       const DsSection('Your booking'),
@@ -908,6 +1024,7 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
           lines: [
             if (_dietType != null) DsInfoLine(Icons.eco_rounded, 'Diet', _pretty(_dietType!)),
             DsInfoLine(Icons.groups_rounded, 'People to cook for', _familySize.text.trim()),
+            if (_allergies.isNotEmpty) DsInfoLine(Icons.warning_amber_rounded, 'Allergies', _allergies.join(', ')),
             if (_mealsPerDay.isNotEmpty) DsInfoLine(Icons.restaurant_menu_rounded, 'Meals', _mealsPerDay.map(_pretty).join(', ')),
           ],
         ),
@@ -1288,4 +1405,33 @@ class _LiveInNote extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The household's allergies from the food profile, shown on the cook step.
+class _AllergyNote extends StatelessWidget {
+  const _AllergyNote({required this.allergies});
+  final List<String> allergies;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.red.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.red.withValues(alpha: 0.25)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Allergies from your food profile: ${allergies.join(', ')}. They are sent with this request.',
+                style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      );
 }

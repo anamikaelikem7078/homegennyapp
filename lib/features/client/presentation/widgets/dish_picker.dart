@@ -37,6 +37,7 @@ class DishPicker extends StatelessWidget {
     required this.onChanged,
     this.meal,
     this.maxDishes,
+    this.allergies = const [],
   });
 
   final List<PickedDish> dishes;
@@ -48,6 +49,25 @@ class DishPicker extends StatelessWidget {
   /// Stops adding at this many dishes; null = no cap.
   final int? maxDishes;
 
+  /// The household's allergies: a dish whose name mentions one asks first (WP4.2).
+  final List<String> allergies;
+
+  /// The allergy a dish name seems to contain ("Masala Peanuts" → "Peanuts").
+  static String? allergyIn(String dish, List<String> allergies) {
+    final name = dish.toLowerCase();
+    for (final a in allergies) {
+      var key = a.trim().toLowerCase();
+      if (key.length < 3) continue;
+      if (key.endsWith('es') && key.length > 4) {
+        key = key.substring(0, key.length - 2);
+      } else if (key.endsWith('s')) {
+        key = key.substring(0, key.length - 1);
+      }
+      if (name.contains(key)) return a.trim();
+    }
+    return null;
+  }
+
   bool get _full => maxDishes != null && dishes.length >= maxDishes!;
 
   Future<void> _add(BuildContext context) async {
@@ -58,6 +78,21 @@ class DishPicker extends StatelessWidget {
       builder: (_) => _DishSearchSheet(meal: meal),
     );
     if (picked == null || dishes.contains(picked)) return;
+    final allergy = allergyIn(picked.name, allergies);
+    if (allergy != null && context.mounted) {
+      final add = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Allergy warning'),
+          content: Text('"${picked.name}" may contain $allergy, which is an allergy in your food profile. Add it anyway?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Don\'t add')),
+            TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Add anyway')),
+          ],
+        ),
+      );
+      if (add != true) return;
+    }
     onChanged([...dishes, picked]);
   }
 

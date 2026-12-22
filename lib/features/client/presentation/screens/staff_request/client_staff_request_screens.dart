@@ -16,6 +16,7 @@ import '../../navigation/client_routes.dart';
 import '../../providers/client_providers.dart';
 import '../../widgets/dish_picker.dart';
 import '../../widgets/map_pin_picker.dart';
+import '../../../../care/presentation/care_providers.dart' show clientFoodProfileProvider;
 import '../care/client_care_screens.dart'
     show CareActivitySheet, CareAddButton, CareItemCard, CareMedicineSheet, CareVitalSheet;
 
