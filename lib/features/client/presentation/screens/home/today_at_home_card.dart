@@ -28,13 +28,16 @@ Color snapshotStatusColor(SnapshotStatus s) => switch (s) {
       SnapshotStatus.notStarted => _grey,
     };
 
+/// "45 min", or "1 h 05 m" — never "517 min" (QA R44, L24).
+String lateText(int min) => min < 60 ? '$min min' : '${min ~/ 60} h ${(min % 60).toString().padLeft(2, '0')} m';
+
 /// `today.attendance` as the short pill text and its colour (brief §1).
 (String, Color) attendanceLabel(SnapshotToday t, SnapshotDeployment d) {
   final inAt = t.checkIn == null ? 'In' : 'In at ${DateFormatter.since(t.checkIn)}';
   final due = d.shiftStart;
   return switch (t.attendance.toUpperCase()) {
     'ON_TIME' => (inAt, AppColors.success),
-    'LATE' => (t.lateByMin == null ? inAt : '$inAt · ${t.lateByMin} min late', AppColors.warning),
+    'LATE' => (t.lateByMin == null ? inAt : '$inAt · ${lateText(t.lateByMin!)} late', AppColors.warning),
     'CHECKED_IN' => (inAt, AppColors.success),
     'NOT_IN_YET' => (due == null ? 'Not in yet' : 'Not in yet · due $due', AppColors.warning),
     'NO_SHOW' => ('Not checked in today', AppColors.error),
