@@ -9,7 +9,7 @@ import '../../../core/router/app_routes.dart';
 import '../../../core/utils/validators.dart';
 import '../../domain/models/user_role.dart';
 import '../viewmodels/login_viewmodel.dart';
-import '../widgets/office_login_sheet.dart';
+import '../widgets/role_picker_sheet.dart';
 // --- Palette ---
 const Color _brandBlue = Color(0xFF1A56FF);
 const Color _deepNavy = Color(0xFF0B1B4D);
@@ -71,9 +71,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final sent = await ref.read(loginViewModelProvider.notifier).sendOtp(phone);
     if (!mounted || sent == null) return;
 
-    // Office accounts (RM, BM, Admin) sign in with their password, not OTP.
+    // Office accounts (RM, BM, Admin, HR) work on the website, not in the app (QA R12).
     if (sent.usePasswordLogin) {
-      await signInOfficeAccount(context, phone);
+      await showOfficeAccountDialog(context);
       return;
     }
 

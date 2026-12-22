@@ -7,6 +7,10 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../navigation/client_routes.dart';
 import '../../providers/client_providers.dart';
+import '../../../../../core/utils/date_formatter.dart';
+import '../../../../../common/domain/models/user_role.dart';
+import '../../../../../core/di/injection.dart';
+import '../../../../care/presentation/care_push.dart';
 
 /// Notifications screen.
 class ClientNotificationsTabScreen extends ConsumerStatefulWidget {
@@ -114,9 +118,16 @@ class _ClientNotificationsTabScreenState extends ConsumerState<ClientNotificatio
                   key: ValueKey('${shown[i].title}-$i'),
                   title: shown[i].title,
                   message: shown[i].message,
-                  time: shown[i].time,
+                  time: DateFormatter.since(shown[i].time, fallback: ''),
                   type: shown[i].type,
+                  isRead: shown[i].isRead,
                   onTap: () {
+                    // Saved on the server, so "read" survives a restart (QA R1).
+                    if (!shown[i].isRead) {
+                      ref.read(clientRepositoryProvider).markNotificationRead(shown[i].id).then((_) {
+                        ref.invalidate(clientNotificationsProvider);
+                      });
+                    }
                     final requestId = shown[i].payload['request_id'];
                     final staffId = shown[i].payload['staff_id'];
                     final template = shown[i].template ?? '';
@@ -138,6 +149,10 @@ class _ClientNotificationsTabScreenState extends ConsumerState<ClientNotificatio
                       context.push(ClientRoutes.pendingPayment);
                     } else if (shown[i].type == 'attendance') {
                       context.push(ClientRoutes.attendanceToday);
+                    } else {
+                      // Care alerts (vitals, missed dose, care plan…) open the care screens.
+                      final route = carePushRoute({...shown[i].payload, 'template': template}, UserRole.client);
+                      if (route != null) context.push(route);
                     }
                   },
                 ).animate(delay: (50 * i.clamp(0, 8)).ms).fadeIn(duration: 300.ms).slideX(begin: 0.05, end: 0),
@@ -156,6 +171,7 @@ class _NotificationCard extends StatelessWidget {
     required this.time,
     required this.type,
     required this.onTap,
+    this.isRead = true,
   });
 
   final String title;
@@ -163,6 +179,7 @@ class _NotificationCard extends StatelessWidget {
   final String time;
   final String type;
   final VoidCallback onTap;
+  final bool isRead;
 
   @override
   Widget build(BuildContext context) {
@@ -193,12 +210,20 @@ class _NotificationCard extends StatelessWidget {
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              if (!isRead) ...[
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  margin: const EdgeInsets.only(top: 6, right: 6),
+                                  decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+                                ),
+                              ],
                               Expanded(
                                 child: Text(
                                   title,
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: 14.5,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: isRead ? FontWeight.w700 : FontWeight.w800,
                                     color: AppColors.lightTextPrimary,
                                   ),
                                 ),
@@ -237,26 +262,10 @@ class _NotificationCard extends StatelessWidget {
                       runSpacing: 8,
                       children: [
                         _SmallButton(
-                          label: 'Pay now',
-                          filled: true,
-                          onTap: () => context.push(ClientRoutes.paymentGateway),
-                        ),
-                        _SmallButton(
                           label: 'View invoice',
                           onTap: () => context.push(ClientRoutes.invoice),
                         ),
                       ],
-                    ),
-                  ),
-                ],
-                if (type == 'service') ...[
-                  const SizedBox(height: 12),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 56),
-                    child: _SmallButton(
-                      label: 'Add to calendar',
-                      icon: Icons.event_available_rounded,
-                      onTap: () => context.showDsSnackBar('Added to calendar', type: DsSnackBarType.success),
                     ),
                   ),
                 ],

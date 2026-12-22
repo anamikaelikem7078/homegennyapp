@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/logout_hooks.dart';
@@ -77,6 +78,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
 
     final cachedUser = await _repository.getCachedUser();
+    // A session from an older build that let office logins in (QA R12):
+    // office work is on the website, so sign out.
+    if (cachedUser != null && cachedUser.role.isOffice && !kDebugMode) {
+      await logout();
+      return;
+    }
     if (cachedUser != null) {
       state = AuthState(
         status: AuthStatus.authenticated,

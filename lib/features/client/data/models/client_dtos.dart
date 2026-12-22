@@ -532,11 +532,11 @@ abstract final class ClientDtoCodec {
       ClientNotification(
         id: json['id'] as String? ?? '',
         title: json['title'] as String? ?? '',
-        message: json['message'] as String? ?? '',
-        time: json['time'] as String? ?? '',
-        isRead: json['is_read'] as bool? ?? json['isRead'] as bool? ?? false,
+        message: json['message'] as String? ?? json['body'] as String? ?? '',
+        time: json['time'] as String? ?? json['sentAt'] as String? ?? '',
+        isRead: json['is_read'] as bool? ?? json['isRead'] as bool? ?? json['read'] as bool? ?? false,
         type: json['type'] as String? ?? '',
-        template: json['template'] as String?,
+        template: json['template'] as String? ?? json['type'] as String?,
         payload: switch (json['payload'] ?? json['data']) {
           final Map<dynamic, dynamic> m => Map<String, dynamic>.from(m),
           _ => const {},

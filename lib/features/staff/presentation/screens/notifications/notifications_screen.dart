@@ -8,6 +8,7 @@ import '../../../../../design_system/design_system.dart';
 import '../../../domain/models/staff_models.dart';
 import '../../navigation/staff_routes.dart';
 import '../../providers/staff_providers.dart';
+import '../../../../../core/utils/date_formatter.dart';
 
 /// Staff notifications.
 class StaffNotificationsScreen extends ConsumerWidget {
@@ -74,14 +75,16 @@ class StaffNotificationsScreen extends ConsumerWidget {
                 _NotificationTile(
                   title: list[i].title,
                   message: list[i].message,
-                  time: list[i].time,
+                  time: DateFormatter.since(list[i].time, fallback: ''),
                   isRead: list[i].isRead,
                   icon: _salaryTitles.contains(list[i].title) || _isAdvance(list[i].type, list[i].data)
                       ? Icons.payments_rounded
                       : _iconFor(list[i].type),
                   onTap: () {
-                    ref.read(staffRepositoryProvider).markNotificationRead(list[i].id);
-                    ref.invalidate(staffNotificationsProvider);
+                    // Refresh once the server has saved "read", so it stays read (QA R1).
+                    ref.read(staffRepositoryProvider).markNotificationRead(list[i].id).then((_) {
+                      ref.invalidate(staffNotificationsProvider);
+                    });
                     if (!_navigateForTitle(context, list[i])) {
                       _navigateForType(context, list[i].type, list[i].data);
                     }

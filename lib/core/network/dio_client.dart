@@ -17,8 +17,13 @@ class DioClient {
         headers: {
           ApiConstants.headerContentType: ApiConstants.contentTypeJson,
           ApiConstants.headerAccept: ApiConstants.contentTypeJson,
+          ApiConstants.headerClient: ApiConstants.clientMobileApp,
         },
-        validateStatus: (status) => status != null && status < 500,
+        // Only 2xx is a success (QA R41). A 4xx used to come back as a normal
+        // answer, so the 401 handler (refresh, then "session expired") never
+        // ran; now every refusal is a DioException that ExceptionHandler turns
+        // into the server's own message.
+        validateStatus: (status) => status != null && status >= 200 && status < 300,
       )
       ..interceptors.addAll([authInterceptor, LoggingInterceptor()]);
   }

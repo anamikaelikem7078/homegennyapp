@@ -194,7 +194,7 @@ Future<void> showOfficeAccountDialog(BuildContext context) {
       ),
       title: Text('Office account', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800)),
       content: Text(
-        'This number is for an office account. Please use the HomeGenny web portal.',
+        'This number is for an office account. Office work is done on the HomeGenny website: homegenny.com.',
         textAlign: TextAlign.center,
         style: GoogleFonts.plusJakartaSans(fontSize: 14, height: 1.45, color: _muted),
       ),

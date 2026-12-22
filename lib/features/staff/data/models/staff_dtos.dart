@@ -236,15 +236,20 @@ abstract final class StaffDtoCodec {
         'time': n.time, 'is_read': n.isRead, 'type': n.type, 'data': n.data,
       };
 
+  /// `GET /staff/notifications` sends `{id, title, body, read, sentAt, type, data}`;
+  /// the saved copy uses `message` / `time` / `is_read`. Both are read (QA R1).
   static StaffNotification decodeNotification(Map<String, dynamic> json) =>
       StaffNotification(
-        id: json['id'] as String,
-        title: json['title'] as String,
-        message: json['message'] as String,
-        time: json['time'] as String,
-        isRead: json['is_read'] as bool,
+        id: '${json['id'] ?? ''}',
+        title: json['title'] as String? ?? '',
+        message: json['message'] as String? ?? json['body'] as String? ?? '',
+        time: json['time'] as String? ?? json['sentAt'] as String? ?? '',
+        isRead: json['is_read'] as bool? ?? json['read'] as bool? ?? false,
         type: json['type'] as String? ?? '',
-        data: (json['data'] as Map<String, dynamic>?),
+        data: switch (json['data']) {
+          final Map<dynamic, dynamic> m => Map<String, dynamic>.from(m),
+          _ => null,
+        },
       );
 
   // ── Training / quiz ── (GET /training/mine, quiz start/submit/result —

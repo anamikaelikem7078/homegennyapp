@@ -189,9 +189,13 @@ class ClientRemoteDataSource extends BaseRemoteDataSource {
   Future<List<ClientNotification>> getNotifications() async {
     final json = await getJson(ApiConstants.clientNotifications);
     return ClientDtoCodec.decodeList(
-      json['items'] as List<dynamic>? ?? [],
+      json['notifications'] as List<dynamic>? ?? json['items'] as List<dynamic>? ?? [],
       ClientDtoCodec.decodeNotification,
     );
+  }
+
+  Future<void> markNotificationRead(String id) async {
+    await patchJson(ApiConstants.notificationRead(id));
   }
 
   // ── Staff requests ──

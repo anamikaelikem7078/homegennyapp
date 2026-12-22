@@ -367,6 +367,8 @@ class AuthRepositoryImpl implements AuthRepository {
       await _tokenHandler.clearTokens();
       await _secureStorage.delete(StorageKeys.userId);
       await _secureStorage.delete(StorageKeys.userRole);
+      // The next person on this phone starts clean (QA R14).
+      await _secureStorage.delete(StorageKeys.lastLoginEmail);
       await _local.clearUser();
     }
   }

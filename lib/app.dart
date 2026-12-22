@@ -10,7 +10,10 @@ import 'core/presentation/responsive_frame.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
+import 'common/presentation/providers/auth_provider.dart';
+import 'core/auth/user_data_reset.dart';
 import 'features/care/presentation/care_push.dart';
+import 'features/staff/data/services/location_sharing_service.dart';
 /// Root application widget.
 class HomeGennyApp extends ConsumerWidget {
   const HomeGennyApp({super.key});
@@ -20,6 +23,15 @@ class HomeGennyApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
     final themeMode = ref.watch(themeModeProvider);
     final locale = ref.watch(localeProvider);
+
+    // Logout, or another person signing in on the same phone: drop everything
+    // the app held for the previous person (QA R14), and stop sharing their location.
+    ref.listen<String?>(authProvider.select((s) => s.user?.id), (prev, next) {
+      if (prev != null && prev != next) {
+        resetUserData(ref);
+        ref.read(locationSharingServiceProvider).stop();
+      }
+    });
 
     return ResponsiveFrame(
       child: ScreenUtilInit(

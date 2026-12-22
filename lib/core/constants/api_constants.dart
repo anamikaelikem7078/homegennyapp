@@ -149,6 +149,8 @@ abstract final class ApiConstants {
   // Same path serves GET (list past requests) and POST (file a new one).
   static const String clientReplacements = '/client/replacements';
   static const String clientNotifications = '/client/notifications';
+  /// Staff and families mark their own alert read (QA R1).
+  static String notificationRead(String id) => '/notifications/in-app/$id/read';
   static const String clientProfile = '/client/profile';
   // Staff requests: GET lists the client's own, POST raises a new one.
   static const String clientStaffRequests = '/client/staff-requests';
@@ -177,6 +179,10 @@ abstract final class ApiConstants {
   static const String headerAuthorization = 'Authorization';
   static const String headerContentType = 'Content-Type';
   static const String headerAccept = 'Accept';
+  /// Names this client to the server, which refuses office logins from the
+  /// app with it (QA R12): office work is on the website.
+  static const String headerClient = 'X-HG-Client';
+  static const String clientMobileApp = 'mobile-app';
   static const String contentTypeJson = 'application/json';
   static const String bearerPrefix = 'Bearer ';
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -203,7 +204,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       ...staffRoutes,
-      ...rmRoutes,
+      // Office screens stay out of the release build (QA R12): office work is on the website.
+      if (kDebugMode) ...rmRoutes,
       ...clientRoutes,
     ],
     errorBuilder: (context, state) => ErrorNotFoundScreen(

@@ -41,6 +41,9 @@ enum UserRole {
     return match.first;
   }
 
+  /// RM, BM, Admin: office accounts, which use the website (QA R12).
+  bool get isOffice => this == UserRole.rm || this == UserRole.bm || this == UserRole.admin;
+
   String get dashboardRoute => switch (this) {
         UserRole.staff => '/staff/home',
         UserRole.rm || UserRole.bm || UserRole.admin => '/rm/dashboard',

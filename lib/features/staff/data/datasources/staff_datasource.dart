@@ -279,9 +279,13 @@ class StaffRemoteDataSource extends BaseRemoteDataSource {
   Future<List<StaffNotification>> getNotifications() async {
     final json = await getJson(ApiConstants.staffNotifications);
     return StaffDtoCodec.decodeList(
-      json['items'] as List<dynamic>? ?? [],
+      json['notifications'] as List<dynamic>? ?? json['items'] as List<dynamic>? ?? [],
       StaffDtoCodec.decodeNotification,
     );
+  }
+
+  Future<void> markNotificationRead(String id) async {
+    await patchJson(ApiConstants.notificationRead(id));
   }
 
   Future<Map<String, dynamic>> uploadDocument({

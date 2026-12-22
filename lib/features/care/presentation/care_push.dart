@@ -17,6 +17,8 @@ import '../../../core/router/app_router.dart';
 import '../../../core/utils/logger.dart';
 import '../../client/presentation/navigation/client_routes.dart';
 import '../../staff/presentation/navigation/staff_routes.dart';
+import '../../staff/presentation/providers/staff_providers.dart';
+import '../../client/presentation/providers/client_providers.dart';
 import '../domain/care_models.dart';
 import 'care_providers.dart';
 import 'night_check_alarms.dart';
@@ -103,7 +105,8 @@ class _CarePushBinderState extends ConsumerState<CarePushBinder> {
         if (ref.read(authProvider).status == AuthStatus.authenticated) unawaited(_register(token: t));
       }))
       ..add(FirebaseMessaging.onMessageOpenedApp.listen(_open))
-      ..add(FirebaseMessaging.onMessage.listen((_) => _refreshCareData()));
+      ..add(FirebaseMessaging.onMessage.listen(_foreground));
+    NightCheckAlarms.onPushTap = _openData;
     unawaited(messaging.getInitialMessage().then((m) {
       if (m != null) _open(m);
     }).catchError((Object _) {}));
@@ -131,6 +134,7 @@ class _CarePushBinderState extends ConsumerState<CarePushBinder> {
     }
     LogoutHooks.unregister(_hook);
     NightCheckAlarms.onTap = null;
+    NightCheckAlarms.onPushTap = null;
     LogoutHooks.unregister('night-alarms');
     super.dispose();
   }
@@ -158,23 +162,40 @@ class _CarePushBinderState extends ConsumerState<CarePushBinder> {
     _registered = null;
   }
 
-  /// A care push in the foreground: the lists it touches are stale.
+  /// A push in the foreground: the lists it touches are stale.
   void _refreshCareData() {
     ref
       ..invalidate(staffCareTodayProvider)
       ..invalidate(careDayProvider)
-      ..invalidate(careSummaryProvider);
+      ..invalidate(careSummaryProvider)
+      ..invalidate(staffNotificationsProvider)
+      ..invalidate(clientNotificationsProvider);
   }
 
-  void _open(RemoteMessage message) {
-    final data = message.data;
+  /// With the app open Android shows nothing for a push: show it ourselves.
+  void _foreground(RemoteMessage message) {
+    _refreshCareData();
+    final n = message.notification;
+    if (n != null) unawaited(NightCheckAlarms.showPush(n.title ?? '', n.body ?? '', message.data));
+  }
+
+  void _open(RemoteMessage message) => _openData(message.data);
+
+  void _openData(Map<String, dynamic> data) {
     final role = ref.read(authProvider).user?.role;
     // Opening a reminder counts as "seen": it stops the repeats.
     if (data['template'] == 'CARE_TASK_REMINDER' && role == UserRole.staff) {
       final taskId = '${data['task_id'] ?? ''}';
       if (taskId.isNotEmpty) unawaited(ref.read(careApiProvider).ackTask(taskId));
     }
-    final route = carePushRoute(data, role) ?? (data['route'] is String ? data['route'] as String : null);
+    // Care pushes open their screen; any other alert opens the alerts list.
+    final route = carePushRoute(data, role) ??
+        (data['route'] is String ? data['route'] as String : null) ??
+        switch (role) {
+          UserRole.staff => StaffRoutes.notifications,
+          UserRole.client => ClientRoutes.notifications,
+          _ => null,
+        };
     if (route == null) return;
     _refreshCareData();
     // Let the router finish any start-up redirect first.

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -40,6 +41,48 @@ abstract final class NightCheckAlarms {
 
   /// Called with [payload] when an alarm is tapped.
   static void Function()? onTap;
+
+  /// Called with the push's data when an alert shown by [showPush] is tapped.
+  static void Function(Map<String, dynamic> data)? onPushTap;
+  static const _pushPrefix = 'push:';
+  static const _pushBaseId = 7200;
+  static int _pushSeq = 0;
+
+  static Map<String, dynamic>? _pushData(String? p) {
+    if (p == null || !p.startsWith(_pushPrefix)) return null;
+    try {
+      final d = jsonDecode(p.substring(_pushPrefix.length));
+      return d is Map ? Map<String, dynamic>.from(d) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// A push that arrives while the app is open: Android shows nothing for it,
+  /// so show it on the alerts channel ourselves (QA R1). Never throws.
+  static Future<void> showPush(String title, String body, Map<String, dynamic> data) async {
+    if (title.isEmpty && body.isEmpty) return;
+    if (!await (_ready ??= _init())) return;
+    try {
+      await _plugin.show(
+        id: _pushBaseId + (_pushSeq++ % 100),
+        title: title,
+        body: body,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'homegenny_alerts',
+            'Care alerts',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+          iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
+        ),
+        payload: '$_pushPrefix${jsonEncode(data)}',
+      );
+    } catch (e) {
+      AppLogger.e('Could not show the alert', e);
+    }
+  }
 
   /// Which alarms to set for [today] at [now] — pure, so it is unit-tested.
   /// Only open night checks whose ring time is still ahead.
@@ -91,6 +134,8 @@ abstract final class NightCheckAlarms {
         ),
         onDidReceiveNotificationResponse: (r) {
           if (r.payload == payload) onTap?.call();
+          final d = _pushData(r.payload);
+          if (d != null) onPushTap?.call(d);
         },
       );
       // An alarm tapped while the app was closed.
@@ -98,6 +143,8 @@ abstract final class NightCheckAlarms {
       if (launch?.didNotificationLaunchApp == true && launch?.notificationResponse?.payload == payload) {
         scheduleMicrotask(() => onTap?.call());
       }
+      final launchPush = launch?.didNotificationLaunchApp == true ? _pushData(launch?.notificationResponse?.payload) : null;
+      if (launchPush != null) scheduleMicrotask(() => onPushTap?.call(launchPush));
       return ok ?? true;
     } catch (e) {
       // No plugin (tests, unsupported platform): alarms are simply off.

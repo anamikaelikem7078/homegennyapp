@@ -91,11 +91,33 @@ abstract class BaseRemoteDataSource {
     String path, {
     Map<String, dynamic>? queryParameters,
   }) async {
-    final response = await _dio.get<List<int>>(
-      path,
-      queryParameters: queryParameters,
-      options: Options(responseType: ResponseType.bytes),
-    );
+    final Response<List<int>> response;
+    try {
+      response = await _dio.get<List<int>>(
+        path,
+        queryParameters: queryParameters,
+        options: Options(responseType: ResponseType.bytes),
+      );
+    } on DioException catch (e) {
+      // A refusal of a bytes request carries its JSON error as raw bytes:
+      // decode it so the server's message reaches the user.
+      final res = e.response;
+      if (res != null && res.data is List<int>) {
+        throw DioException(
+          requestOptions: e.requestOptions,
+          response: Response<dynamic>(
+            requestOptions: res.requestOptions,
+            statusCode: res.statusCode,
+            statusMessage: res.statusMessage,
+            headers: res.headers,
+            data: _decodeErrorBytes(res.data as List<int>),
+          ),
+          type: DioExceptionType.badResponse,
+          message: e.message,
+        );
+      }
+      rethrow;
+    }
     final status = response.statusCode ?? 0;
     final body = response.data;
     if (status < 200 || status >= 300 || body == null) {

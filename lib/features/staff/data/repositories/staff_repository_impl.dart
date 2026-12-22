@@ -392,7 +392,7 @@ class StaffRepositoryImpl implements StaffRepository {
 
   @override
   Future<Result<void>> markNotificationRead(String id) =>
-      _executor.mutateVoid(dummy: () => _dummy.markNotificationRead(id));
+      _executor.mutateVoid(remote: () => _remote.markNotificationRead(id), dummy: () => _dummy.markNotificationRead(id));
 
   @override
   Future<Result<void>> updatePassword(String current, String newPassword) =>
