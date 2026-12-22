@@ -618,6 +618,7 @@ class SalarySummary {
     this.overtimeHours = 0,
     this.overtimeAmount = 0,
     this.awaitingApproval = const [],
+    this.finalSettlements = const [],
   });
 
   final bool hasPayslips;
@@ -655,6 +656,19 @@ class SalarySummary {
   final double overtimeAmount;
   /// Months Finance is still checking — not payslips yet.
   final List<SalaryPeriod> awaitingApproval;
+  /// What is owed at the end of a placement (QA WP3.6), once Finance approved it.
+  final List<FinalSettlement> finalSettlements;
+}
+
+/// One ended placement's final settlement, as GET /staff/salary sends it.
+class FinalSettlement {
+  const FinalSettlement({required this.clientName, required this.exitDate, required this.status, required this.amount, this.lines = const []});
+  final String clientName;
+  final String exitDate;
+  /// APPROVED (being paid) or SETTLED.
+  final String status;
+  final double amount;
+  final List<({String label, double amount})> lines;
 }
 
 /// GET /staff/payslips — the approved months plus the ones still being

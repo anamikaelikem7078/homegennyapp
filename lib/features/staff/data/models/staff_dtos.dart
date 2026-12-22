@@ -650,6 +650,21 @@ abstract final class StaffDtoCodec {
   static SalarySummary decodeSalarySummary(Map<String, dynamic> json) {
     final salary = json['salary'] as Map<String, dynamic>?;
     final awaiting = _decodeAwaitingApproval(json['awaiting_approval'] as List<dynamic>?);
+    // Final settlements of ended placements (QA WP3.6).
+    final settlements = [
+      for (final e in json['final_settlements'] as List<dynamic>? ?? const [])
+        if (e is Map<String, dynamic>)
+          FinalSettlement(
+            clientName: e['client_name'] as String? ?? 'Client',
+            exitDate: e['exit_date'] as String? ?? '',
+            status: e['status'] as String? ?? '',
+            amount: _money(e['amount']),
+            lines: [
+              for (final l in e['lines'] as List<dynamic>? ?? const [])
+                if (l is Map<String, dynamic>) (label: l['label'] as String? ?? '', amount: _money(l['amount'])),
+            ],
+          ),
+    ];
     if (salary == null) {
       return SalarySummary(
         hasPayslips: false,
@@ -660,6 +675,7 @@ abstract final class StaffDtoCodec {
         status: '',
         emptyMessage: json['message'] as String? ?? 'No payroll has been run for you yet.',
         awaitingApproval: awaiting,
+        finalSettlements: settlements,
       );
     }
     final s = _decodeSalaryObject(salary);
@@ -682,6 +698,7 @@ abstract final class StaffDtoCodec {
       overtimeHours: s.overtimeHours,
       overtimeAmount: s.overtimeAmount,
       awaitingApproval: awaiting,
+      finalSettlements: settlements,
     );
   }
 

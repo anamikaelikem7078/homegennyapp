@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../../core/utils/date_formatter.dart';
 import '../../../../../core/utils/currency_formatter.dart';
 import '../../../../../core/utils/share_document.dart';
 import '../../../../../design_system/design_system.dart';
@@ -272,6 +273,16 @@ class StaffSalaryScreen extends ConsumerWidget {
               const DsSection('Being checked'),
               for (final p in s.awaitingApproval) _AwaitingTile(period: p),
             ],
+            // Final settlement of an ended placement (QA WP3.6).
+            for (final f in s.finalSettlements)
+              _ExtraPayCard(
+                title: 'Final settlement · ${f.clientName}',
+                amount: f.amount,
+                note: [
+                  'Ended ${DateFormatter.day(f.exitDate)} · ${f.status == 'SETTLED' ? 'settled' : 'being paid'}',
+                  for (final l in f.lines) '${l.label}: ${CurrencyFormatter.inr(l.amount)}',
+                ].join('\n'),
+              ),
           ];
           if (!s.hasPayslips) {
             return [
