@@ -240,7 +240,7 @@ bool _switchedOff(String location, AppFeatures f) {
       (!f.changePassword && (at(StaffRoutes.settingsPassword) || at(AppRoutes.changePassword))) ||
       (!f.biometricLogin && (at(StaffRoutes.settingsBiometric) || at(AppRoutes.biometricLogin))) ||
       (!f.darkTheme && at(StaffRoutes.settingsTheme)) ||
-      (!f.hindi && at(StaffRoutes.settingsLanguage)) ||
+      (!f.hindi && (at(StaffRoutes.settingsLanguage) || at('${ClientRoutes.settings}/language'))) ||
       (!f.monthlyAttendance && at(StaffRoutes.monthlyAttendance)) ||
       (!f.documentReupload &&
           location.startsWith('${StaffRoutes.documents}/') &&

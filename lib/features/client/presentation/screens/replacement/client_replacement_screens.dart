@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../../core/utils/date_formatter.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../../domain/models/client_models.dart';
 import '../../navigation/client_routes.dart';
@@ -320,7 +321,7 @@ class _RequestCard extends StatelessWidget {
                     ),
                     if (r.requestedAt.isNotEmpty)
                       Text(
-                        'Requested ${r.requestedAt}',
+                        'Requested ${DateFormatter.day(r.requestedAt)}',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,

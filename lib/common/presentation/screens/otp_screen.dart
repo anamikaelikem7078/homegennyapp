@@ -327,7 +327,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                     Text(
                       _role != null
                           ? 'After this code you\'ll complete your profile in a few quick steps.'
-                          : 'You can turn on fingerprint or face unlock later in Settings.',
+                          : 'Enter the 6-digit code we sent by SMS. It works for 10 minutes.',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w500,

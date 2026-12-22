@@ -88,44 +88,9 @@ class _AccountDeletionCardState extends ConsumerState<AccountDeletionCard> {
   bool _busy = false;
 
   Future<void> _ask() async {
-    final reason = TextEditingController();
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete your account?'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Our team will check that no work or payment is still open, then delete your profile, '
-                'phone number, address and documents. You will not be able to sign in again.\n\n'
-                'Invoices, salary and attendance records are kept for the period the law requires.',
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: reason,
-                maxLines: 3,
-                minLines: 2,
-                decoration: const InputDecoration(labelText: 'Reason (optional)', border: OutlineInputBorder()),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Keep my account')),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Send request'),
-          ),
-        ],
-      ),
-    );
-    final text = reason.text.trim();
-    reason.dispose();
-    if (go != true || !mounted) return;
+    // The dialog owns its text box, so nothing is disposed while it closes.
+    final text = await showDialog<String>(context: context, builder: (_) => const _DeleteDialog());
+    if (text == null || !mounted) return;
     setState(() => _busy = true);
     final r = await ref.read(accountDeletionApiProvider).request(text);
     if (!mounted) return;
@@ -224,6 +189,60 @@ class _AccountDeletionCardState extends ConsumerState<AccountDeletionCard> {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Asks for confirmation and an optional reason; pops the reason ('' when
+/// none) or null when the person keeps the account.
+class _DeleteDialog extends StatefulWidget {
+  const _DeleteDialog();
+
+  @override
+  State<_DeleteDialog> createState() => _DeleteDialogState();
+}
+
+class _DeleteDialogState extends State<_DeleteDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Delete your account?'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Our team will check that no work or payment is still open, then delete your profile, '
+              'phone number, address and documents. You will not be able to sign in again.\n\n'
+              'Invoices, salary and attendance records are kept for the period the law requires.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _reason,
+              maxLines: 3,
+              minLines: 2,
+              decoration: const InputDecoration(labelText: 'Reason (optional)', border: OutlineInputBorder()),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Keep my account')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(_reason.text.trim()),
+          style: TextButton.styleFrom(foregroundColor: AppColors.error),
+          child: const Text('Send request'),
+        ),
+      ],
     );
   }
 }

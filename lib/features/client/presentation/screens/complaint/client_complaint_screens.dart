@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../../core/extensions/context_extensions.dart';
+import '../../../../../core/utils/date_formatter.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../../domain/models/client_models.dart';
 import '../../navigation/client_routes.dart';
@@ -321,7 +322,7 @@ class _ComplaintCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${c.createdAt} · ${context.l10n.ref(ref)}',
+                      '${DateFormatter.day(c.createdAt)} · ${context.l10n.ref(ref)}',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,

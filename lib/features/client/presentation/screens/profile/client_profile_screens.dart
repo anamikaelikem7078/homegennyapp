@@ -729,90 +729,49 @@ class ClientSettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _ClientSettingsScreenState extends ConsumerState<ClientSettingsScreen> {
-  bool _pushEnabled = true;
-  bool _emailEnabled = false;
-  bool _attendanceAlerts = true;
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final themeMode = ref.watch(themeModeProvider);
     final isHindi = ref.watch(localeProvider).languageCode == 'hi';
-    final enabled = [_pushEnabled, _emailEnabled, _attendanceAlerts].where((v) => v).length;
+    final features = context.features;
 
     return DsPage(
       title: l10n.accountSettings,
-      subtitle: 'Preferences and notifications',
+      subtitle: 'Privacy and your account',
       showBack: context.canPop(),
       onBack: () => context.pop(),
       extraBottomPadding: 90,
       body: [
-        DsGradientCard(
-          child: Row(
+        // Hindi and dark theme stay off until they are complete (QA WP1.1, D14).
+        // The old notification switches changed nothing and are gone.
+        if (features.hindi || features.darkTheme) ...[
+          DsSection(l10n.preferences),
+          _SettingsGroup(
             children: [
-              Expanded(child: DsGlassStat(value: isHindi ? 'हिंदी' : 'English', label: l10n.language, icon: Icons.translate_rounded)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: DsGlassStat(
-                  value: themeMode == ThemeMode.dark ? l10n.dark : (themeMode == ThemeMode.light ? l10n.light : 'Auto'),
-                  label: l10n.appearance,
-                  icon: Icons.palette_rounded,
+              if (features.hindi)
+                _SettingRow(
+                  icon: Icons.translate_rounded,
+                  title: l10n.language,
+                  subtitle: l10n.languageDesc,
+                  onTap: () => context.push('${ClientRoutes.settings}/language'),
+                  trailing: DsPill(isHindi ? 'Hindi' : 'English'),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(child: DsGlassStat(value: '$enabled/3', label: 'Alerts', icon: Icons.notifications_active_rounded)),
+              if (features.darkTheme)
+                _SettingRow(
+                  icon: Icons.palette_rounded,
+                  title: l10n.appearance,
+                  subtitle: l10n.appearanceDesc,
+                  trailing: _ThemeToggle(
+                    mode: themeMode,
+                    lightLabel: l10n.light,
+                    darkLabel: l10n.dark,
+                    onChanged: (m) => ref.read(themeModeProvider.notifier).setThemeMode(m),
+                  ),
+                ),
             ],
           ),
-        ),
-        DsSection(l10n.preferences),
-        _SettingsGroup(
-          children: [
-            _SettingRow(
-              icon: Icons.translate_rounded,
-              title: l10n.language,
-              subtitle: l10n.languageDesc,
-              onTap: () => context.push('${ClientRoutes.settings}/language'),
-              trailing: DsPill(isHindi ? 'Hindi' : 'English'),
-            ),
-            _SettingRow(
-              icon: Icons.palette_rounded,
-              title: l10n.appearance,
-              subtitle: l10n.appearanceDesc,
-              trailing: _ThemeToggle(
-                mode: themeMode,
-                lightLabel: l10n.light,
-                darkLabel: l10n.dark,
-                onChanged: (m) => ref.read(themeModeProvider.notifier).setThemeMode(m),
-              ),
-            ),
-          ],
-        ),
-        DsSection(l10n.notifications),
-        _SettingsGroup(
-          children: [
-            _SwitchRow(
-              icon: Icons.notifications_active_rounded,
-              title: l10n.pushNotifications,
-              subtitle: l10n.pushNotificationsDesc,
-              value: _pushEnabled,
-              onChanged: (v) => setState(() => _pushEnabled = v),
-            ),
-            _SwitchRow(
-              icon: Icons.mail_rounded,
-              title: l10n.emailSummaries,
-              subtitle: l10n.emailSummariesDesc,
-              value: _emailEnabled,
-              onChanged: (v) => setState(() => _emailEnabled = v),
-            ),
-            _SwitchRow(
-              icon: Icons.event_available_rounded,
-              title: l10n.attendanceAlerts,
-              subtitle: l10n.attendanceAlertsDesc,
-              value: _attendanceAlerts,
-              onChanged: (v) => setState(() => _attendanceAlerts = v),
-            ),
-          ],
-        ),
+        ],
         DsSection(l10n.legalPrivacy),
         _SettingsGroup(
           children: [
@@ -911,47 +870,6 @@ class _SettingRow extends StatelessWidget {
             trailing ?? const Icon(Icons.chevron_right_rounded, color: AppColors.primary),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return _SettingRow(
-      icon: icon,
-      title: title,
-      subtitle: subtitle,
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onChanged(!value);
-      },
-      trailing: Switch(
-        value: value,
-        activeThumbColor: Colors.white,
-        activeTrackColor: AppColors.primary,
-        inactiveThumbColor: Colors.white,
-        inactiveTrackColor: AppColors.lightBorder,
-        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
-        onChanged: (v) {
-          HapticFeedback.selectionClick();
-          onChanged(v);
-        },
       ),
     );
   }
