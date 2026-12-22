@@ -333,6 +333,16 @@ class StaffSalaryScreen extends ConsumerWidget {
                     color: AppColors.error,
                     icon: Icons.trending_down_rounded,
                   ),
+                  if (s.overtimeAmount > 0) ...[
+                    const SizedBox(height: 14),
+                    _BarRow(
+                      label: 'Overtime (${s.overtimeHours.toStringAsFixed(s.overtimeHours % 1 == 0 ? 0 : 1)} h, in gross)',
+                      value: CurrencyFormatter.inr(s.overtimeAmount),
+                      fraction: gross == 0 ? 0 : s.overtimeAmount / gross,
+                      color: AppColors.primary,
+                      icon: Icons.more_time_rounded,
+                    ),
+                  ],
                   if (s.arrears > 0) ...[
                     const SizedBox(height: 14),
                     _BarRow(

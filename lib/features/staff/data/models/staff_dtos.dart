@@ -554,6 +554,8 @@ abstract final class StaffDtoCodec {
     double advanceRecovery,
     String? advanceRecoveryNote,
     int pendingHouses,
+    double overtimeHours,
+    double overtimeAmount,
   }) _decodeSalaryObject(Map<String, dynamic> json) {
     final month = json['period_month'] as int? ?? json['periodMonth'] as int?;
     final year = json['period_year'] as int? ?? json['periodYear'] as int?;
@@ -580,6 +582,9 @@ abstract final class StaffDtoCodec {
       advanceRecovery: _money(json['advance_recovery'] ?? json['advanceRecovery']),
       advanceRecoveryNote: (json['advance_recovery_note'] ?? json['advanceRecoveryNote']) as String?,
       pendingHouses: ((json['pending_houses'] ?? json['pendingHouses']) as num?)?.toInt() ?? 0,
+      // Overtime (QA WP3.5): already inside gross, shown on its own line.
+      overtimeHours: _money(json['overtime_hours'] ?? json['overtimeHours']),
+      overtimeAmount: _money(json['overtime_amount'] ?? json['overtimeAmount']),
     );
   }
 
@@ -674,6 +679,8 @@ abstract final class StaffDtoCodec {
       advanceRecovery: s.advanceRecovery,
       advanceRecoveryNote: s.advanceRecoveryNote,
       pendingHouses: s.pendingHouses,
+      overtimeHours: s.overtimeHours,
+      overtimeAmount: s.overtimeAmount,
       awaitingApproval: awaiting,
     );
   }

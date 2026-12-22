@@ -615,6 +615,8 @@ class SalarySummary {
     this.advanceRecovery = 0,
     this.advanceRecoveryNote,
     this.pendingHouses = 0,
+    this.overtimeHours = 0,
+    this.overtimeAmount = 0,
     this.awaitingApproval = const [],
   });
 
@@ -648,6 +650,9 @@ class SalarySummary {
   final String? advanceRecoveryNote;
   /// How many of this month's clients Finance hasn't approved yet.
   final int pendingHouses;
+  /// Overtime hours and pay (QA WP3.5) — already inside [gross].
+  final double overtimeHours;
+  final double overtimeAmount;
   /// Months Finance is still checking — not payslips yet.
   final List<SalaryPeriod> awaitingApproval;
 }
