@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../widgets/account_deletion_card.dart' show openPrivacyPolicy;
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/utils/validators.dart';
@@ -242,7 +243,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           const SizedBox(height: 26),
                         ],
                         _buildSignUpFooter(),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 4),
+                        Center(
+                          child: TextButton(
+                            onPressed: () => openPrivacyPolicy(context),
+                            child: Text(
+                              'By continuing you agree to our Privacy policy',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: _muted,
+                                decoration: TextDecoration.underline,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
                       ]
                       .animate(interval: 60.ms, delay: 250.ms)
                       .fadeIn(duration: 420.ms)

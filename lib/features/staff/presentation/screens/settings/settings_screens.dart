@@ -12,6 +12,7 @@ import '../../../../../core/localization/locale_provider.dart';
 import '../../../../../core/presentation/screens/app_settings_screens.dart';
 import '../../../../../core/router/app_routes.dart';
 import '../../../../../core/theme/theme_provider.dart';
+import '../../../../../common/presentation/widgets/account_deletion_card.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../navigation/staff_routes.dart';
 import '../../../../../core/config/app_features.dart';
@@ -135,6 +136,15 @@ class StaffSettingsScreen extends ConsumerWidget {
           subtitle: 'Read answers to common questions',
           onTap: () => context.push(StaffRoutes.help),
         ),
+        const DsSection('Privacy'),
+        DsListCard(
+          icon: Icons.privacy_tip_rounded,
+          title: 'Privacy policy',
+          subtitle: 'What we collect and why',
+          onTap: () => openPrivacyPolicy(context),
+        ),
+        const SizedBox(height: 12),
+        const AccountDeletionCard(),
       ],
     );
   }

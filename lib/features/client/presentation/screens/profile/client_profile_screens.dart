@@ -11,6 +11,7 @@ import '../../../../../core/onboarding/city_fields.dart';
 import '../../../../../core/onboarding/onboarding_providers.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../../../../common/presentation/providers/auth_provider.dart';
+import '../../../../../common/presentation/widgets/account_deletion_card.dart';
 import '../../../../../core/router/app_routes.dart';
 import '../../navigation/client_routes.dart';
 import '../../providers/client_providers.dart';
@@ -123,7 +124,7 @@ class ClientProfileTabScreen extends ConsumerWidget {
                   DsProfileMenuItem(
                     icon: Icons.privacy_tip_rounded,
                     title: l10n.privacyPolicy,
-                    onTap: () {},
+                    onTap: () => openPrivacyPolicy(context),
                   ),
                 ],
               ),
@@ -815,65 +816,22 @@ class _ClientSettingsScreenState extends ConsumerState<ClientSettingsScreen> {
         DsSection(l10n.legalPrivacy),
         _SettingsGroup(
           children: [
-            _SettingRow(icon: Icons.privacy_tip_rounded, title: l10n.privacyPolicy, subtitle: l10n.privacyPolicyDesc, onTap: () {}),
-            _SettingRow(icon: Icons.gavel_rounded, title: l10n.termsOfService, subtitle: l10n.termsOfServiceDesc, onTap: () {}),
-            _SettingRow(icon: Icons.cookie_rounded, title: l10n.cookiePolicy, subtitle: l10n.cookiePolicyDesc, onTap: () {}),
-            _SettingRow(icon: Icons.description_rounded, title: l10n.licenses, subtitle: l10n.licensesDesc, onTap: () {}),
+            _SettingRow(
+              icon: Icons.privacy_tip_rounded,
+              title: l10n.privacyPolicy,
+              subtitle: l10n.privacyPolicyDesc,
+              onTap: () => openPrivacyPolicy(context),
+            ),
+            _SettingRow(
+              icon: Icons.description_rounded,
+              title: l10n.licenses,
+              subtitle: l10n.licensesDesc,
+              onTap: () => showLicensePage(context: context, applicationName: 'HomeGenny'),
+            ),
           ],
         ),
         const SizedBox(height: 22),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.error.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: AppColors.error.withValues(alpha: 0.2)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const DsIconTile(Icons.warning_amber_rounded, color: AppColors.error, size: 40),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.deleteAccount,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.error,
-                          ),
-                        ),
-                        Text(
-                          l10n.deleteAccountWarning,
-                          style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: AppColors.lightTextSecondary),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              DsOutlineButton(
-                label: l10n.deactivateAccount,
-                color: AppColors.error,
-                icon: Icons.person_off_rounded,
-                onPressed: () => DsConfirmationDialog.show(
-                  context: context,
-                  title: l10n.deleteAccount,
-                  message: l10n.deleteAccountWarning,
-                  confirmLabel: l10n.deactivateAccount,
-                  isDestructive: true,
-                  icon: Icons.person_off_rounded,
-                ),
-              ),
-            ],
-          ),
-        ),
+        const AccountDeletionCard(),
       ],
     );
   }

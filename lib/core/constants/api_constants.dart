@@ -176,6 +176,16 @@ abstract final class ApiConstants {
     return Uri(scheme: uri.scheme, host: uri.host, port: uri.hasPort ? uri.port : null).toString();
   }
 
+  /// The public website (privacy policy, delete-account page).
+  static const String websiteUrl = String.fromEnvironment(
+    'WEBSITE_URL',
+    defaultValue: 'https://homegenny.com',
+  );
+  static String get privacyPolicyUrl => '$websiteUrl/privacy';
+
+  /// `GET` / `POST` / `DELETE` — the signed-in person's own deletion request.
+  static const String myAccountDeletion = '/me/account-deletion';
+
   static const String headerAuthorization = 'Authorization';
   static const String headerContentType = 'Content-Type';
   static const String headerAccept = 'Accept';
