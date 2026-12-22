@@ -26,6 +26,7 @@ import '../../common/domain/models/user_role.dart';
 import '../../features/staff/presentation/navigation/staff_routes.dart';
 import '../../features/client/presentation/navigation/client_routes.dart';
 import '../config/app_features.dart';
+import '../config/app_update.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -69,6 +70,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isLoading =
           authState.status == AuthStatus.loading ||
           authState.status == AuthStatus.initial;
+
+      // Below the minimum version: nothing but the update screen (WP1.11).
+      final updateBlock = ref.read(appUpdateRequiredProvider);
+      if (updateBlock != null && location != AppRoutes.updateApp) {
+        final url = updateBlock.url;
+        return url != null ? '${AppRoutes.updateApp}?url=${Uri.encodeComponent(url)}' : AppRoutes.updateApp;
+      }
+      if (location == AppRoutes.updateApp) return null;
 
       if (location == AppRoutes.splash || isLoading) {
         return null;

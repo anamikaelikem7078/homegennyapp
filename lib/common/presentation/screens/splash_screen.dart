@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/config/app_update.dart';
 import '../../../core/onboarding/onboarding_providers.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -64,6 +65,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         route = AppRoutes.noInternet;
       case SplashDestination.updateRequired:
         final url = result.updateUrl;
+        ref.read(appUpdateRequiredProvider.notifier).state = AppUpdateBlock(url: url);
         route = url != null
             ? '${AppRoutes.updateApp}?url=${Uri.encodeComponent(url)}'
             : AppRoutes.updateApp;
