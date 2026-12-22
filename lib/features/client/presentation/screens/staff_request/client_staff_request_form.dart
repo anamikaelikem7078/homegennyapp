@@ -43,6 +43,9 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
   String? _visitType;
   String? _series;
 
+  // One-time visit length (`duration_min`), required by the server.
+  int? _durationMin;
+
   // Step 2
   DateTime? _startDate;
   TimeOfDay? _startTime;
@@ -207,6 +210,7 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
         final now = DateTime.now();
         final start = DateTime(_startDate!.year, _startDate!.month, _startDate!.day, _startTime!.hour, _startTime!.minute);
         if (start.isBefore(now)) return 'That time has already passed today.';
+        if (_oneTime && _durationMin == null) return 'Please choose how long the visit should be.';
         if (!_oneTime && !_liveIn) {
           final hours = int.tryParse(_shiftHours.text.trim()) ?? 0;
           if (hours < 1) return 'Please enter the hours per day.';
@@ -222,6 +226,9 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
           if ((int.tryParse(_familySize.text.trim()) ?? 0) < 1) return 'Please enter how many people the cook feeds.';
           if (_mealsPerDay.isEmpty) return 'Please choose at least one meal.';
           if (_oneTime && _visitDishes.isEmpty) return 'Please add at least one dish for the visit.';
+          if (_oneTime && _durationMin != null && _visitDishes.length > BookingRules.maxDishes(_durationMin!)) {
+            return 'A ${BookingRules.durationLabel(_durationMin!)} visit covers up to ${BookingRules.maxDishes(_durationMin!)} dishes. Remove some dishes or choose a longer visit.';
+          }
         }
       case 3:
         if (_address.text.trim().length < 5) return 'Please enter the address where the staff will work.';
@@ -334,8 +341,9 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
       'visit_type': _visitType,
       'start_date': _ymd(_startDate!),
       'start_time': _startHhmm,
-      // One-time: no duration from the client — the cook sets how long the
-      // visit takes. Regular staff send their placement type and hours.
+      // One-time: the visit length the family chose. Regular staff send
+      // their placement type and hours.
+      if (_oneTime) 'duration_min': _durationMin,
       if (!_oneTime) ...{
         'placement_type': _liveIn ? 'PERMANENT' : _placementType,
         'shift_hours': _liveIn ? 24 : (num.tryParse(_shiftHours.text.trim()) ?? 8),
@@ -488,7 +496,22 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
             complete: _startDate != null && _startTime != null,
           ),
         ],
-        // One-time visits have no duration: the cook sets the time.
+        if (_oneTime) ...[
+          const DsSection('How long'),
+          _chips<int>(
+            values: BookingRules.durations,
+            isSelected: (v) => _durationMin == v,
+            onTap: (v) => setState(() => _durationMin = v),
+            label: BookingRules.durationLabel,
+          ),
+          if (_isCook && _durationMin != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'A ${BookingRules.durationLabel(_durationMin!)} visit covers up to ${BookingRules.maxDishes(_durationMin!)} dishes.',
+              style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: AppColors.lightTextSecondary),
+            ),
+          ],
+        ],
         if (!_oneTime) ...[
           const DsSection('Work schedule'),
           _chips<String>(
@@ -726,14 +749,17 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
           label: _pretty,
         ),
         _gap(),
-        Text(
-          'The cook sets how long the visit takes for these dishes.',
-          style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: AppColors.lightTextSecondary),
-        ),
-        const SizedBox(height: 8),
+        if (_durationMin != null) ...[
+          Text(
+            'Up to ${BookingRules.maxDishes(_durationMin!)} dishes in a ${BookingRules.durationLabel(_durationMin!)} visit.',
+            style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: AppColors.lightTextSecondary),
+          ),
+          const SizedBox(height: 8),
+        ],
         DishPicker(
           dishes: _visitDishes,
           meal: _mealForVisit,
+          maxDishes: _durationMin == null ? null : BookingRules.maxDishes(_durationMin!),
           onChanged: (v) => setState(() => _visitDishes = v),
         ),
         _gap(),
@@ -857,7 +883,7 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
   List<Widget> _reviewStep() {
     final when = '${_dayMonth(_ymd(_startDate!))}, ${_time12(_startHhmm!)}';
     final how = _oneTime
-        ? 'Set by the cook'
+        ? BookingRules.durationLabel(_durationMin ?? 60)
         : _liveIn
             ? '24×7 Live-in · stays round the clock'
             : '${_placementType == 'TEMPORARY' ? 'Hourly' : 'Permanent'} · ${_shiftHours.text.trim()} h a day';
@@ -876,6 +902,16 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
           if (_language.text.trim().isNotEmpty) DsInfoLine(Icons.translate_rounded, 'Language', _language.text.trim()),
         ],
       ),
+      if (_isCook) ...[
+        const DsSection('Cooking'),
+        DsInfoCard(
+          lines: [
+            if (_dietType != null) DsInfoLine(Icons.eco_rounded, 'Diet', _pretty(_dietType!)),
+            DsInfoLine(Icons.groups_rounded, 'People to cook for', _familySize.text.trim()),
+            if (_mealsPerDay.isNotEmpty) DsInfoLine(Icons.restaurant_menu_rounded, 'Meals', _mealsPerDay.map(_pretty).join(', ')),
+          ],
+        ),
+      ],
       if (_isCook && _oneTime) ...[
         DsSection('${_pretty(_mealForVisit)} menu'),
         DsInfoCard(
@@ -919,6 +955,7 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
                 'Activities',
                 care.activities.map((a) => a.title.isEmpty ? carePretty(a.type) : a.title).join(', '),
               ),
+            DsInfoLine(Icons.nightlight_round, 'Night care', _nightCare ? 'Yes' : 'No'),
             if (_dietNotes.text.trim().isNotEmpty) DsInfoLine(Icons.restaurant_rounded, 'Diet', _dietNotes.text.trim()),
             if (_dos.text.trim().isNotEmpty) DsInfoLine(Icons.thumb_up_alt_rounded, 'Do', _dos.text.trim()),
             if (_donts.text.trim().isNotEmpty) DsInfoLine(Icons.block_rounded, 'Don\'t', _donts.text.trim()),
