@@ -290,9 +290,9 @@ class StaffRepositoryImpl implements StaffRepository {
       );
 
   @override
-  Future<Result<CheckInResult>> checkIn({double? latitude, double? longitude, String? placementId}) =>
+  Future<Result<CheckInResult>> checkIn({double? latitude, double? longitude, String? placementId, String? selfiePath}) =>
       _executor.mutate(
-        remote: () => _remote.checkIn(latitude: latitude, longitude: longitude, placementId: placementId),
+        remote: () => _remote.checkIn(latitude: latitude, longitude: longitude, placementId: placementId, selfiePath: selfiePath),
         dummy: () => _dummy.checkIn(latitude: latitude, longitude: longitude, placementId: placementId),
       );
 

@@ -19,7 +19,12 @@ class DsImagePicker extends StatefulWidget {
     this.initialImage,
     this.height = 160,
     this.preferFrontCamera = false,
+    this.cameraOnly = false,
   });
+
+  /// Only "Take a photo": no gallery, so an old picture cannot be used as
+  /// proof (attendance selfie, care proof — QA WP2.1 / WP2.3).
+  final bool cameraOnly;
 
   /// Open the front camera for "Take a photo" (selfies).
   final bool preferFrontCamera;
@@ -77,6 +82,10 @@ class _DsImagePickerState extends State<DsImagePicker> {
   }
 
   void _showSourceSheet() {
+    if (widget.cameraOnly) {
+      _pick(ImageSource.camera);
+      return;
+    }
     showModalBottomSheet<void>(
       context: context,
       builder: (context) => SafeArea(
@@ -143,13 +152,13 @@ class _DsImagePickerState extends State<DsImagePicker> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
-                        Icons.add_photo_alternate_outlined,
+                        widget.cameraOnly ? Icons.photo_camera_outlined : Icons.add_photo_alternate_outlined,
                         size: 40,
                         color: AppColors.primary.withValues(alpha: 0.7),
                       ),
                       SizedBox(height: AppSpacing.xs),
                       Text(
-                        'Tap to upload image',
+                        widget.cameraOnly ? 'Tap to take a photo' : 'Tap to upload image',
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ],

@@ -93,10 +93,19 @@ class _StaffCheckOutScreenState extends ConsumerState<StaffCheckOutScreen> {
         ref.invalidate(staffAttendanceHistoryProvider);
         ref.invalidate(staffDashboardProvider);
         final worked = data.worked;
-        context.showDsSnackBar(
-          worked == null ? 'Checked out successfully' : 'Checked out · $worked',
-          type: DsSnackBarType.success,
-        );
+        if (data.waitingForRm) {
+          // Away from the house or no location: the RM reviews the shift (WP2.1).
+          context.showDsSnackBar(
+            '${worked == null ? 'Checked out' : 'Checked out · $worked'}. '
+            '${data.reviewMessage ?? 'Your RM will review this shift before it counts.'}',
+            type: DsSnackBarType.warning,
+          );
+        } else {
+          context.showDsSnackBar(
+            worked == null ? 'Checked out successfully' : 'Checked out · $worked',
+            type: DsSnackBarType.success,
+          );
+        }
         context.go(StaffRoutes.attendance);
       },
       onError: (failure) => context.showDsSnackBar(failure.message, type: DsSnackBarType.error),

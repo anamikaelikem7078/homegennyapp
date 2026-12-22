@@ -115,6 +115,24 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen> {
     }
   }
 
+  /// Same limit as the server (300 m): beyond it the RM reviews the check-in.
+  static const _farMeters = 300;
+
+  /// Metres from the GPS fix to the chosen house, when both are known.
+  int? _distanceToHouse(StaffPlacementOption? house) {
+    final p = _position;
+    if (p == null || house == null || !house.hasHome) return null;
+    return ref
+        .read(locationServiceProvider)
+        .distanceInMeters(
+          startLatitude: p.latitude,
+          startLongitude: p.longitude,
+          endLatitude: house.homeLat!,
+          endLongitude: house.homeLng!,
+        )
+        .round();
+  }
+
   Future<void> _checkIn(List<StaffPlacementOption> placements) async {
     if (_selfie == null) {
       context.showDsSnackBar('Please capture a selfie before checking in', type: DsSnackBarType.warning);
@@ -126,14 +144,13 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen> {
     }
 
     setState(() => _isSubmitting = true);
-    // Note: the backend's check-in endpoint takes latitude/longitude and an
-    // optional placement_id — there is no selfie field. The selfie capture
-    // above is a local-only verification step. Without GPS the check-in
-    // still goes through; the family just can't see the location.
+    // The selfie goes with the check-in (QA WP2.1). Without GPS, or away from
+    // the house, the check-in still goes through but waits for the RM.
     final result = await ref.read(staffRepositoryProvider).checkIn(
           latitude: _position?.latitude,
           longitude: _position?.longitude,
           placementId: placements.length > 1 ? _placementId : null,
+          selfiePath: _selfie?.path,
         );
     if (!mounted) return;
 
@@ -149,12 +166,21 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen> {
         ref.invalidate(staffDashboardProvider);
 
         final where = data.clientName == null ? '' : ' at ${data.clientName}';
-        final distance = data.distanceM;
-        if (data.atHome == false && distance != null) {
-          context.showDsSnackBar(
-            'Checked in$where. You are ${formatDistance(distance)} from the client\'s home.',
-            type: DsSnackBarType.warning,
+        if (data.waitingForRm) {
+          // Away from the house or no location: honest, not "Verified".
+          await showDialog<void>(
+            context: context,
+            builder: (c) => AlertDialog(
+              icon: const Icon(Icons.hourglass_top_rounded, color: AppColors.warning),
+              title: const Text('Checked in, waiting for your RM'),
+              content: Text(
+                '${data.reviewMessage ?? 'Your RM will review this check-in.'}\n\n'
+                'Until your RM approves it, this day is not counted for pay.',
+              ),
+              actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+            ),
           );
+          if (!mounted) return;
         } else if (!sharing) {
           context.showDsSnackBar(
             'Checked in$where. Location is off — the family can\'t see where you are.',
@@ -164,9 +190,10 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen> {
           context.showDsSnackBar('Checked in$where', type: DsSnackBarType.success);
         }
         // Right after check-in: the day's photo of the patient.
+        // Asked once a day: not again on a second visit (WP2.2).
         final taskId = data.patientCheckinTaskId;
         final pid = data.placementId ?? _placementId ?? (placements.length == 1 ? placements.single.placementId : null);
-        if (taskId != null && pid != null) await _patientPhoto(taskId: taskId, placementId: pid);
+        if (taskId != null && pid != null && data.askPatientPhoto) await _patientPhoto(taskId: taskId, placementId: pid);
         if (!mounted) return;
         context.go(StaffRoutes.attendance);
       },
@@ -266,6 +293,8 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen> {
     }
     if (placements.length == 1) selected = placements.first;
 
+    final farFromHouse = _gpsVerified ? _distanceToHouse(selected) : null;
+
     // GPS is no longer required: without it the check-in still goes through.
     final gpsDone = _gpsVerified || (!_verifyingGps && _locationError != null);
     final steps = [gpsDone, _selfie != null];
@@ -337,7 +366,16 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen> {
           const SizedBox(height: 10),
           const DsNote(
             tone: DsNoteTone.warning,
-            text: 'You can still check in, but location is off — the family can\'t see where you are.',
+            text: 'Your location could not be read. You can still check in, but your RM will review this '
+                'check-in before the day counts for pay. Turn on location and tap Retry to avoid this.',
+          ),
+        ],
+        if (farFromHouse != null && farFromHouse > _farMeters) ...[
+          const SizedBox(height: 10),
+          DsNote(
+            tone: DsNoteTone.warning,
+            text: 'You are ${formatDistance(farFromHouse)} from the house. You can still check in, but your RM will '
+                'review this check-in before the day counts for pay.',
           ),
         ],
         if (placements.length > 1) ...[
@@ -363,12 +401,13 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen> {
             label: 'Selfie for attendance',
             height: 200,
             preferFrontCamera: true,
+            cameraOnly: true,
             initialImage: _selfie,
             onImagePicked: (file) => setState(() => _selfie = file),
           ),
         ),
         const SizedBox(height: 12),
-        const DsNote(text: 'Take a clear selfie at your work location. This helps verify your attendance.'),
+        const DsNote(text: 'Take a clear selfie with the camera at the house. It is sent to your RM with the check-in.'),
       ],
     );
   }
@@ -518,7 +557,7 @@ class _GpsStatusCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        DsPill(verifying ? 'Checking' : (verified ? 'Verified' : 'Failed'), color: color),
+                        DsPill(verifying ? 'Checking' : (verified ? 'Captured' : 'Off'), color: color),
                       ],
                     ),
                     const SizedBox(height: 4),

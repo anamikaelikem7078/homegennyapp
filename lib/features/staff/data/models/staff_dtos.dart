@@ -145,6 +145,9 @@ abstract final class StaffDtoCodec {
         'status': r.status, 'location': r.location,
         'client_status': r.clientStatus, 'client_note': r.clientNote,
         'resolution_note': r.resolutionNote,
+        'visits': [for (final v in r.visits) {'check_in': v.checkIn, 'check_out': v.checkOut}],
+        'worked_minutes': r.workedMinutes,
+        'review': r.review,
       };
 
   static AttendanceRecord decodeAttendance(Map<String, dynamic> json) => AttendanceRecord(
@@ -156,6 +159,13 @@ abstract final class StaffDtoCodec {
         clientStatus: json['client_status'] as String?,
         clientNote: json['client_note'] as String?,
         resolutionNote: json['resolution_note'] as String?,
+        visits: [
+          for (final v in json['visits'] as List<dynamic>? ?? const [])
+            if (v is Map && v['check_in'] is String)
+              AttendanceVisit(checkIn: v['check_in'] as String, checkOut: v['check_out'] as String?),
+        ],
+        workedMinutes: (json['worked_minutes'] as num?)?.toInt(),
+        review: json['review'] as String?,
       );
 
   // ── Deployment ── (matches GET /staff/deployment exactly)
@@ -194,6 +204,11 @@ abstract final class StaffDtoCodec {
         locationIntervalSec: (json['location_interval_sec'] as num?)?.toInt(),
         worked: json['worked'] as String?,
         patientCheckinTaskId: json['patient_checkin_task_id'] as String?,
+        review: json['review'] as String? ?? 'APPROVED',
+        holdReason: json['hold_reason'] as String?,
+        reviewMessage: json['review_message'] as String?,
+        visitNumber: (json['visit_number'] as num?)?.toInt() ?? 1,
+        askPatientPhoto: json['ask_patient_photo'] as bool? ?? true,
       );
 
   // ── Where the staff member can check in today ── (GET /staff/placements)

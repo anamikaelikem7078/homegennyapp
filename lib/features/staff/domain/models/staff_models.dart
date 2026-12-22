@@ -486,7 +486,20 @@ class AttendanceRecord {
     this.clientStatus,
     this.clientNote,
     this.resolutionNote,
+    this.visits = const [],
+    this.workedMinutes,
+    this.review,
   });
+
+  /// Every check-in / check-out of the day (WP2.2): "check in again" adds one.
+  final List<AttendanceVisit> visits;
+
+  /// The visits added up; a break between two visits is not counted.
+  final int? workedMinutes;
+
+  /// APPROVED | PENDING (the RM reviews a far / no-location check-in) | REJECTED | FLAGGED.
+  final String? review;
+  bool get waitingForRm => review == 'PENDING' || review == 'FLAGGED';
 
   final String date;
   final String status; // "present" | "in_progress" | "absent"
@@ -503,6 +516,13 @@ class AttendanceRecord {
 
   /// The RM's note once a disputed day was resolved.
   final String? resolutionNote;
+}
+
+/// One check-in / check-out pair of a day.
+class AttendanceVisit {
+  const AttendanceVisit({required this.checkIn, this.checkOut});
+  final String checkIn;
+  final String? checkOut;
 }
 
 /// Monthly attendance summary.
@@ -1007,7 +1027,30 @@ class CheckInResult {
     this.locationIntervalSec,
     this.worked,
     this.patientCheckinTaskId,
+    this.review = 'APPROVED',
+    this.holdReason,
+    this.reviewMessage,
+    this.visitNumber = 1,
+    this.askPatientPhoto = true,
   });
+
+  /// APPROVED, or PENDING while the RM reviews a check-in / check-out made
+  /// away from the house or without a location (QA WP2.1).
+  final String review;
+  bool get waitingForRm => review == 'PENDING';
+
+  /// FAR | NO_LOCATION | null.
+  final String? holdReason;
+
+  /// What the server says about the review, e.g. "You are 19.0 km from home.
+  /// Your RM will review this check-in."
+  final String? reviewMessage;
+
+  /// Which visit of the day this check-in is (2 = "check in again").
+  final int visitNumber;
+
+  /// The patient photo is asked once a day, not on a second visit (WP2.2).
+  final bool askPatientPhoto;
 
   /// The day's "Photo of the patient" task, created at check-in. Null when
   /// already checked in (the task is in today's care list instead).

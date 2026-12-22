@@ -357,6 +357,47 @@ class _TodayCardState extends State<_TodayCard> {
               ),
             ],
           ),
+          // Each visit of the day, when there was more than one (WP2.2).
+          if (record != null && record.visits.length > 1) ...[
+            const SizedBox(height: 12),
+            for (final (i, v) in record.visits.indexed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  children: [
+                    const Icon(Icons.schedule_rounded, size: 15, color: AppColors.lightTextSecondary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Visit ${i + 1}: ${DateFormatter.time(v.checkIn)} – '
+                        '${v.checkOut == null ? 'now' : DateFormatter.time(v.checkOut)}',
+                        style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: AppColors.lightTextSecondary),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (record.workedMinutes != null)
+              Text(
+                'Worked ${record.workedMinutes! ~/ 60} h ${(record.workedMinutes! % 60).toString().padLeft(2, '0')} m '
+                '(breaks between visits are not counted)',
+                style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.lightTextPrimary),
+              ),
+          ],
+          if (record != null && record.waitingForRm) ...[
+            const SizedBox(height: 10),
+            const DsNote(
+              tone: DsNoteTone.warning,
+              text: 'Your RM is reviewing today\'s check-in (away from the house or no location). '
+                  'The day counts for pay once it is approved.',
+            ),
+          ] else if (record != null && record.review == 'REJECTED') ...[
+            const SizedBox(height: 10),
+            const DsNote(
+              tone: DsNoteTone.danger,
+              text: 'Your RM rejected today\'s shift. See your notifications for the reason.',
+            ),
+          ],
           const SizedBox(height: 16),
           if (checkedOut) ...[
             Container(

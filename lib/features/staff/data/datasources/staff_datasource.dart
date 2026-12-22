@@ -58,17 +58,43 @@ class StaffRemoteDataSource extends BaseRemoteDataSource {
     return StaffDtoCodec.decodePlacementsToday(json);
   }
 
-  Future<CheckInResult> checkIn({double? latitude, double? longitude, String? placementId}) async {
-    final json = await postJson(
-      ApiConstants.staffAttendanceCheckIn,
-      data: {
-        if (latitude != null) 'latitude': latitude,
-        if (longitude != null) 'longitude': longitude,
-        if (placementId != null) 'placement_id': placementId,
-      },
-    );
+  /// Check-in with the camera selfie (QA WP2.1): sent as multipart `selfie`
+  /// with the GPS point. Without a selfie (tests, the dummy build) it is
+  /// plain JSON.
+  Future<CheckInResult> checkIn({double? latitude, double? longitude, String? placementId, String? selfiePath}) async {
+    final fields = <String, dynamic>{
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
+      if (placementId != null) 'placement_id': placementId,
+    };
+    final json = selfiePath == null || kIsWeb
+        ? await postJson(ApiConstants.staffAttendanceCheckIn, data: fields)
+        : await uploadMultipart(
+            ApiConstants.staffAttendanceCheckIn,
+            formData: FormData.fromMap({
+              for (final e in fields.entries) e.key: '${e.value}',
+              'selfie': await MultipartFile.fromFile(
+                selfiePath,
+                filename: 'selfie${_imageExt(selfiePath)}',
+                contentType: DioMediaType.parse(_imageMime(selfiePath)),
+              ),
+            }),
+          );
     return StaffDtoCodec.decodeCheckInResult(json);
   }
+
+  static String _imageExt(String path) {
+    final p = path.toLowerCase();
+    if (p.endsWith('.png')) return '.png';
+    if (p.endsWith('.webp')) return '.webp';
+    return '.jpg';
+  }
+
+  static String _imageMime(String path) => switch (_imageExt(path)) {
+        '.png' => 'image/png',
+        '.webp' => 'image/webp',
+        _ => 'image/jpeg',
+      };
 
   /// Sends queued GPS points (at most 50) while checked in. A 400 here
   /// means the shift is closed — callers clear their queue.
@@ -577,7 +603,7 @@ class StaffDummyDataSource {
   Future<DeploymentInfo> getDeployment() => _api.getDeployment();
   Future<AttendanceRecord?> getTodayAttendance() => _api.getTodayAttendance();
   Future<StaffPlacementsToday> getPlacementsToday() => _api.getPlacementsToday();
-  Future<CheckInResult> checkIn({double? latitude, double? longitude, String? placementId}) =>
+  Future<CheckInResult> checkIn({double? latitude, double? longitude, String? placementId, String? selfiePath}) =>
       _api.checkIn(latitude: latitude, longitude: longitude, placementId: placementId);
   Future<LocationUploadResult> sendLocationPoints(List<LocationPoint> points) =>
       _api.sendLocationPoints(points);

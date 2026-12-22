@@ -34,7 +34,8 @@ abstract interface class StaffRepository {
   Future<Result<DeploymentInfo>> getDeployment();
   Future<Result<AttendanceRecord?>> getTodayAttendance();
   Future<Result<StaffPlacementsToday>> getPlacementsToday();
-  Future<Result<CheckInResult>> checkIn({double? latitude, double? longitude, String? placementId});
+  /// [selfiePath]: the camera selfie, uploaded with the check-in (WP2.1).
+  Future<Result<CheckInResult>> checkIn({double? latitude, double? longitude, String? placementId, String? selfiePath});
   Future<Result<LocationUploadResult>> sendLocationPoints(List<LocationPoint> points);
   Future<Result<CheckInResult>> checkOut({double? latitude, double? longitude});
   Future<Result<List<AttendanceRecord>>> getAttendanceHistory();
