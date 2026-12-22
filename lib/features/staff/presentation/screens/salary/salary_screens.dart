@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,10 +5,9 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../../../core/utils/currency_formatter.dart';
+import '../../../../../core/utils/share_document.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../../domain/models/staff_models.dart';
 import '../../navigation/staff_routes.dart';
@@ -17,21 +15,19 @@ import '../../providers/staff_providers.dart';
 import '../../../../../core/config/app_features.dart';
 
 /// Saves a downloaded payslip PDF to a temp file and opens the share sheet.
-Future<void> _saveAndSharePayslipPdf(List<int> bytes, String label) async {
-  final dir = await getTemporaryDirectory();
-  final file = File('${dir.path}/payslip-$label.pdf');
-  await file.writeAsBytes(bytes);
-  await Share.shareXFiles([XFile(file.path)], text: 'Payslip — $label');
-}
+Future<void> _saveAndSharePayslipPdf(List<int> bytes, String label) =>
+    sharePdfBytes(bytes, baseName: 'payslip-$label', text: 'Payslip — $label');
 
 Future<void> _downloadPayslip(BuildContext context, WidgetRef ref, String payslipRef, String label) async {
   final result = await ref.read(staffRepositoryProvider).downloadPayslipPdf(payslipRef);
   if (!context.mounted) return;
   switch (result) {
     case Success(data: final bytes):
-      await _saveAndSharePayslipPdf(bytes, label);
-      if (!context.mounted) return;
-      context.showDsSnackBar('Payslip downloaded', type: DsSnackBarType.success);
+      try {
+        await _saveAndSharePayslipPdf(bytes, label);
+      } catch (_) {
+        if (context.mounted) context.showDsSnackBar(shareFailedMessage, type: DsSnackBarType.error);
+      }
     case Error(failure: final f):
       context.showDsSnackBar(f.message, type: DsSnackBarType.error);
   }

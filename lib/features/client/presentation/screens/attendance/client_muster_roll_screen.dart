@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -6,10 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../../../core/utils/date_formatter.dart';
+import '../../../../../core/utils/share_document.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../../domain/models/attendance_approval_models.dart';
 import '../../navigation/client_routes.dart';
@@ -61,14 +59,20 @@ class _ClientMusterRollScreenState extends ConsumerState<ClientMusterRollScreen>
     setState(() => _printing = true);
     final result = await ref.read(attendanceApprovalApiProvider).musterRollHtml(_key.month, _key.year);
     if (!mounted) return;
-    setState(() => _printing = false);
     switch (result) {
       case Success(data: final html):
-        final dir = await getTemporaryDirectory();
-        final file = File('${dir.path}/muster-roll-${_key.year}-${_key.month.toString().padLeft(2, '0')}.html');
-        await file.writeAsString(html);
-        await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], text: 'Attendance sheet — $_label'));
+        try {
+          await shareHtmlAsPdf(
+            html,
+            baseName: 'attendance-sheet-${_key.year}-${_key.month.toString().padLeft(2, '0')}',
+            text: 'Attendance sheet — $_label',
+          );
+        } catch (_) {
+          if (mounted) context.showDsSnackBar(shareFailedMessage, type: DsSnackBarType.error);
+        }
+        if (mounted) setState(() => _printing = false);
       case Error(failure: final f):
+        setState(() => _printing = false);
         context.showDsSnackBar(f.message, type: DsSnackBarType.error);
     }
   }

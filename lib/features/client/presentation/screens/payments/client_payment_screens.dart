@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,12 +5,12 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../../core/extensions/context_extensions.dart';
 import '../../../../../core/utils/currency_formatter.dart';
 import '../../../../../core/utils/date_formatter.dart';
+import '../../../../../core/utils/share_document.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../../domain/models/client_models.dart';
 import '../../navigation/client_routes.dart';
@@ -19,25 +18,29 @@ import '../../providers/client_providers.dart';
 import '../../widgets/client_scaffold.dart';
 import '../../../../../core/config/app_features.dart';
 
-/// Saves a downloaded invoice HTML document to a temp file and opens the
-/// share sheet — the invoice number names the file, the invoice's DB id is
-/// what the download call itself used.
-Future<void> _saveAndShareInvoiceHtml(String html, String invoiceNumber) async {
-  final dir = await getTemporaryDirectory();
-  final file = File('${dir.path}/invoice-$invoiceNumber.html');
-  await file.writeAsString(html);
-  await Share.shareXFiles([XFile(file.path)], text: 'Invoice $invoiceNumber');
+/// Turns the invoice HTML into a PDF and opens the share sheet. The invoice
+/// number names the file ("/" made safe); the DB id is what the download used.
+/// Returns false when the file could not be made.
+Future<bool> _shareInvoicePdf(String html, String invoiceNumber) async {
+  try {
+    await shareHtmlAsPdf(html, baseName: 'invoice-$invoiceNumber', text: 'Invoice $invoiceNumber');
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
-/// Downloads [inv] and opens the share sheet, with snackbar feedback.
+/// Downloads [inv] and opens the share sheet, with a "preparing" note while
+/// the PDF is built and a clear message if anything fails.
 Future<void> _downloadInvoice(BuildContext context, WidgetRef ref, ClientInvoice inv) async {
+  context.showDsSnackBar('Preparing invoice ${inv.invoiceNumber}…', type: DsSnackBarType.info);
   final result = await ref.read(clientRepositoryProvider).downloadInvoice(inv.invoiceId);
   if (!context.mounted) return;
   switch (result) {
     case Success(data: final html):
-      await _saveAndShareInvoiceHtml(html, inv.invoiceNumber);
+      final ok = await _shareInvoicePdf(html, inv.invoiceNumber);
       if (!context.mounted) return;
-      context.showDsSnackBar(context.l10n.statementDownloaded, type: DsSnackBarType.success);
+      if (!ok) context.showDsSnackBar(shareFailedMessage, type: DsSnackBarType.error);
     case Error(failure: final f):
       context.showDsSnackBar(f.message, type: DsSnackBarType.error);
   }
@@ -700,9 +703,14 @@ class _ClientDownloadInvoiceScreenState extends ConsumerState<ClientDownloadInvo
     setState(() => _loading = false);
     switch (result) {
       case Success(data: final html):
-        await _saveAndShareInvoiceHtml(html, widget.invoiceId);
+        setState(() => _loading = true);
+        final ok = await _shareInvoicePdf(html, widget.invoiceId);
         if (!mounted) return;
-        context.showDsSnackBar(context.l10n.statementDownloaded, type: DsSnackBarType.success);
+        setState(() => _loading = false);
+        if (!ok) {
+          context.showDsSnackBar(shareFailedMessage, type: DsSnackBarType.error);
+          return;
+        }
         context.pop();
       case Error(failure: final f):
         context.showDsSnackBar(f.message, type: DsSnackBarType.error);

@@ -1,16 +1,14 @@
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../../../core/constants/api_constants.dart';
 import '../../../../../core/utils/currency_formatter.dart';
+import '../../../../../core/utils/share_document.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../../domain/models/staff_models.dart';
 import '../../navigation/staff_routes.dart';
@@ -204,13 +202,32 @@ class _StaffPartialSlipPrintScreenState extends ConsumerState<StaffPartialSlipPr
 
   PartialSlipRange get _range => (from: widget.from, to: widget.to);
 
+  bool _sharing = false;
+  bool _pageReady = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // The slip page takes a few seconds to draw: show a loader, not a blank screen.
+    _controller.setNavigationDelegate(NavigationDelegate(
+      onPageFinished: (_) {
+        if (mounted) setState(() => _pageReady = true);
+      },
+    ));
+  }
+
   Future<void> _share(String html) async {
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/partial-slip-${widget.from}-to-${widget.to}.html');
-    await file.writeAsString(html);
-    await SharePlus.instance.share(
-      ShareParams(files: [XFile(file.path)], text: 'Partial salary slip — ${widget.from} to ${widget.to}'),
-    );
+    setState(() => _sharing = true);
+    try {
+      await shareHtmlAsPdf(
+        html,
+        baseName: 'partial-slip-${widget.from}-to-${widget.to}',
+        text: 'Partial salary slip — ${widget.from} to ${widget.to}',
+      );
+    } catch (_) {
+      if (mounted) context.showDsSnackBar(shareFailedMessage, type: DsSnackBarType.error);
+    }
+    if (mounted) setState(() => _sharing = false);
   }
 
   @override
@@ -230,13 +247,24 @@ class _StaffPartialSlipPrintScreenState extends ConsumerState<StaffPartialSlipPr
             leading: BackButton(onPressed: () => _back(context, StaffRoutes.partialSlip)),
             actions: [
               IconButton(
-                tooltip: 'Share',
-                icon: const Icon(Icons.share_rounded),
-                onPressed: () => _share(content),
+                tooltip: 'Share as PDF',
+                icon: _sharing
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.share_rounded),
+                onPressed: _sharing ? null : () => _share(content),
               ),
             ],
           ),
-          body: WebViewWidget(controller: _controller),
+          body: Stack(
+            children: [
+              WebViewWidget(controller: _controller),
+              if (!_pageReady)
+                const ColoredBox(
+                  color: Colors.white,
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+            ],
+          ),
         );
       },
       orElse: () => DsPage(
