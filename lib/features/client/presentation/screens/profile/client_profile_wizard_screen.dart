@@ -37,6 +37,9 @@ class _ClientProfileWizardScreenState extends ConsumerState<ClientProfileWizardS
   final _pincode = TextEditingController();
   String? _city;
   LatLng? _pin;
+  // The state decides the GST on the invoice (QA WP3.8); filled from the PIN until the family picks one.
+  String? _state;
+  bool _stateTouched = false;
 
   bool _initialized = false;
   bool _busy = false;
@@ -60,7 +63,17 @@ class _ClientProfileWizardScreenState extends ConsumerState<ClientProfileWizardS
     _address.text = p.address;
     _pincode.text = p.pincode;
     _city = p.city.isEmpty ? null : p.city;
+    _state = p.state.isEmpty ? null : p.state;
+    _stateTouched = p.state.isNotEmpty;
     if (p.lat != null && p.lng != null) _pin = LatLng(p.lat!, p.lng!);
+  }
+
+  /// A full PIN typed: the state it belongs to, unless the family already chose one.
+  Future<void> _statefromPin(String pin) async {
+    if (_stateTouched || !RegExp(r'^[1-9][0-9]{5}$').hasMatch(pin)) return;
+    final r = await ref.read(statesProvider(pin).future).catchError((_) => (states: <String>[], pincodeState: null));
+    if (!mounted || _stateTouched || r.pincodeState == null) return;
+    setState(() => _state = r.pincodeState);
   }
 
   Map<String, dynamic> get _fields => _step == 0
@@ -72,6 +85,7 @@ class _ClientProfileWizardScreenState extends ConsumerState<ClientProfileWizardS
           'city': _city,
           'address': _address.text.trim(),
           'pincode': _pincode.text.trim(),
+          if (_state != null) 'state': _state,
           if (_pin != null) 'lat': _pin!.latitude,
           if (_pin != null) 'lng': _pin!.longitude,
         };
@@ -268,8 +282,42 @@ class _ClientProfileWizardScreenState extends ConsumerState<ClientProfileWizardS
           icon: Icons.pin_drop_rounded,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+          onChanged: (v) => _statefromPin(v.trim()),
           validator: (v) => RegExp(r'^[1-9][0-9]{5}$').hasMatch(v?.trim() ?? '') ? null : 'Enter a valid 6-digit pincode',
         ),
+        const SizedBox(height: 16),
+        ref.watch(statesProvider('')).when(
+              loading: () => const DsLoadingWidget(),
+              error: (e, _) => const SizedBox.shrink(),
+              data: (r) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const OnboardingFieldLabel('State'),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('state-$_state'),
+                    initialValue: r.states.contains(_state) ? _state : null,
+                    isExpanded: true,
+                    hint: const Text('Choose your state'),
+                    icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                    borderRadius: BorderRadius.circular(16),
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.map_rounded, color: AppColors.iconAccent, size: 21),
+                    ),
+                    items: [for (final s in r.states) DropdownMenuItem(value: s, child: Text(s))],
+                    validator: (v) => v == null ? 'Choose your state' : null,
+                    onChanged: (v) => setState(() {
+                      _state = v;
+                      _stateTouched = true;
+                    }),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Filled from your pincode. Delhi NCR covers Delhi, Haryana and Uttar Pradesh, so check it.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
         const SizedBox(height: 16),
         DsListCard(
           icon: _pin == null ? Icons.add_location_alt_rounded : Icons.location_on_rounded,

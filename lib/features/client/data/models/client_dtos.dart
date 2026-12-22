@@ -24,7 +24,7 @@ abstract final class ClientDtoCodec {
   // hardcoded-snake_case-in-source payment fields, always null server-side)
   static Map<String, dynamic> encodeProfile(ClientProfile p) => {
         'name': p.name, 'email': p.email, 'phone': p.phone,
-        'address': p.address, 'city': p.city, 'pincode': p.pincode,
+        'address': p.address, 'city': p.city, 'pincode': p.pincode, 'state': p.state,
         'payment_method': p.paymentMethod, 'account_last4': p.accountLast4,
         'upi_id': p.upiId,
         'lat': p.lat, 'lng': p.lng,
@@ -44,6 +44,7 @@ abstract final class ClientDtoCodec {
         address: json['address'] as String? ?? '',
         city: json['city'] as String? ?? '',
         pincode: json['pincode']?.toString() ?? '',
+        state: json['state'] as String? ?? '',
         paymentMethod: json['payment_method'] as String?,
         accountLast4: json['account_last4'] as String?,
         upiId: json['upi_id'] as String?,

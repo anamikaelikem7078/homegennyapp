@@ -22,6 +22,16 @@ class OnboardingRemoteDataSource extends BaseRemoteDataSource {
         if (e is Map<String, dynamic>) CityOption.fromJson(e),
     ].where((c) => c.city.isNotEmpty).toList();
   }
+
+  /// `GET /meta/states` (QA WP3.8): the GST state names, and with [pincode]
+  /// the state that PIN belongs to (null when the server cannot tell).
+  Future<({List<String> states, String? pincodeState})> getStates({String? pincode}) async {
+    final json = await getJson('/meta/states', queryParameters: {'pincode': ?pincode});
+    return (
+      states: [for (final s in json['states'] as List? ?? const []) if (s is String) s],
+      pincodeState: json['pincode_state'] as String?,
+    );
+  }
 }
 
 final onboardingRemoteDataSourceProvider = Provider<OnboardingRemoteDataSource>((ref) {
@@ -47,6 +57,11 @@ final profileLockedProvider = Provider<bool>((ref) {
 /// `GET /meta/cities` — fetched once per session.
 final citiesProvider = FutureProvider<List<CityOption>>((ref) {
   return ref.watch(onboardingRemoteDataSourceProvider).getCities();
+});
+
+/// `GET /meta/states?pincode=` — the state list, and the state of a PIN.
+final statesProvider = FutureProvider.family<({List<String> states, String? pincodeState}), String>((ref, pincode) {
+  return ref.watch(onboardingRemoteDataSourceProvider).getStates(pincode: pincode.isEmpty ? null : pincode);
 });
 
 /// Which wizard step holds each server field name.

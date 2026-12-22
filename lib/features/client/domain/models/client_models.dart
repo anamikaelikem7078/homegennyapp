@@ -605,6 +605,7 @@ class ClientProfile {
     required this.address,
     required this.city,
     required this.pincode,
+    this.state = '',
     this.paymentMethod,
     this.accountLast4,
     this.upiId,
@@ -626,6 +627,8 @@ class ClientProfile {
   final String address;
   final String city;
   final String pincode;
+  /// The state, as its GST name — it decides the tax on every invoice (QA WP3.8).
+  final String state;
   final double? lat;
   final double? lng;
 
