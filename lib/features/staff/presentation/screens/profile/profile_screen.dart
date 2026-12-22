@@ -43,8 +43,9 @@ class StaffProfileScreen extends ConsumerWidget {
 
     final (agreementSubtitle, agreementBadge) = switch (agreement?.status) {
       AgreementStatus.signed => ('Signed', null),
-      AgreementStatus.expired => ('Expired — sign again', 'Action needed'),
+      AgreementStatus.expired => ('Expired — your RM will issue a new one', null),
       AgreementStatus.pending => (l10n.signatureRequired, 'Action needed'),
+      AgreementStatus.notIssued => ('Not issued yet', null),
       null => ('Terms and conditions', null),
     };
     final videosSubmitted = ref.watch(staffVideoCertSubmittedProvider);

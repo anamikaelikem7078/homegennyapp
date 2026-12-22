@@ -233,7 +233,6 @@ bool _switchedOff(String location, AppFeatures f) {
       (!f.darkTheme && at(StaffRoutes.settingsTheme)) ||
       (!f.hindi && at(StaffRoutes.settingsLanguage)) ||
       (!f.monthlyAttendance && at(StaffRoutes.monthlyAttendance)) ||
-      (!f.agreementSign && at(StaffRoutes.agreementSignature)) ||
       (!f.documentReupload &&
           location.startsWith('${StaffRoutes.documents}/') &&
           location.endsWith('/reupload')) ||

@@ -5,8 +5,6 @@ import '../../../../core/router/page_transitions.dart';
 import '../../../../core/router/route_helpers.dart';
 import '../../domain/models/staff_models.dart';
 import '../screens/agreement/agreement_screen.dart';
-import '../screens/agreement/agreement_status_screen.dart';
-import '../screens/agreement/digital_signature_screen.dart';
 import '../screens/attendance/attendance_history_screen.dart';
 import '../screens/attendance/attendance_hub_screen.dart';
 import '../screens/attendance/check_in_screen.dart';
@@ -216,13 +214,11 @@ List<RouteBase> get staffRoutes => [
         path: StaffRoutes.agreement,
         builder: (_, __) => const AgreementScreen(),
         routes: [
-          GoRoute(
-            path: 'signature',
-            builder: (_, __) => const ProfileGate(child: DigitalSignatureScreen()),
-          ),
+          // Old links (alerts, bookmarks) to the status page land on the
+          // same screen; the drawn-signature page is gone (WP1.7).
           GoRoute(
             path: 'status',
-            builder: (_, __) => const AgreementStatusScreen(),
+            builder: (_, __) => const AgreementScreen(),
           ),
         ],
       ),

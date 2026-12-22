@@ -245,8 +245,8 @@ class StaffRepositoryImpl implements StaffRepository {
 
   @override
   Future<Result<StaffAgreement>> getAgreement() => _executor.fetch(
+        // No phone-side fallback: a made-up "pending" copy hid real errors.
         remote: _remote.getAgreementStatus,
-        local: () async => _local.getAgreement(),
         dummy: _dummy.getAgreement,
       );
 

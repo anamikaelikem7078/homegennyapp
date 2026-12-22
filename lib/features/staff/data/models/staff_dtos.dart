@@ -703,18 +703,49 @@ abstract final class StaffDtoCodec {
   // exact field set isn't documented beyond "status", so this decode is
   // tolerant and keeps the existing title/content placeholders when the
   // backend doesn't return document text on this read endpoint)
+  /// Server agreement status → app status. PENDING, DRAFT and SENT wait for
+  /// a signature; EXPIRED, VOID and REJECTED need a new agreement.
+  static AgreementStatus agreementStatus(String? raw) => switch ((raw ?? '').toUpperCase()) {
+        'SIGNED' => AgreementStatus.signed,
+        'EXPIRED' || 'VOID' || 'REJECTED' => AgreementStatus.expired,
+        'PENDING' || 'DRAFT' || 'SENT' => AgreementStatus.pending,
+        _ => AgreementStatus.notIssued,
+      };
+
+  /// `GET /staff/agreement` → `{agreements: [{id, type, status, signed,
+  /// updatedAt}], hasSigned}` (QA R9 / WP1.7: the old decoder read a top-level
+  /// `status` the server never sends, so everyone was "not signed").
   static StaffAgreement decodeAgreement(Map<String, dynamic> json) {
-    final statusStr = (json['status'] as String? ?? 'pending').toLowerCase();
-    final status = AgreementStatus.values.firstWhere(
-      (s) => s.name == statusStr,
-      orElse: () => AgreementStatus.pending,
-    );
+    final items = <StaffAgreementItem>[
+      for (final a in (json['agreements'] as List<dynamic>? ?? const []).whereType<Map<String, dynamic>>())
+        StaffAgreementItem(
+          id: a['id'] as String? ?? '',
+          type: a['type'] as String? ?? '',
+          status: a['signed'] == true ? AgreementStatus.signed : agreementStatus(a['status'] as String?),
+          signedAt: (a['signed'] == true || (a['status'] as String?)?.toUpperCase() == 'SIGNED')
+              ? (a['signedAt'] as String? ?? a['updatedAt'] as String?)
+              : null,
+        ),
+    ];
+    final signed = json['hasSigned'] == true || items.any((i) => i.status == AgreementStatus.signed);
+    final AgreementStatus status;
+    if (signed) {
+      status = AgreementStatus.signed;
+    } else if (items.any((i) => i.status == AgreementStatus.pending)) {
+      status = AgreementStatus.pending;
+    } else if (items.isNotEmpty) {
+      status = AgreementStatus.expired;
+    } else {
+      status = AgreementStatus.notIssued;
+    }
+    final main = items.where((i) => i.status == status).firstOrNull ?? items.firstOrNull;
     return StaffAgreement(
-      id: json['id'] as String? ?? '',
-      title: json['title'] as String? ?? 'Employment Agreement',
-      content: json['content'] as String? ?? '',
+      id: main?.id ?? '',
+      title: main?.title ?? 'Agreement',
+      content: '',
       status: status,
-      signedAt: json['signedAt'] as String? ?? json['signed_at'] as String?,
+      signedAt: main?.signedAt,
+      items: items,
     );
   }
 

@@ -859,8 +859,8 @@ class StaffProfileCompletionScreen extends ConsumerWidget {
         status: switch (agreement?.status) {
           AgreementStatus.signed => ('Signed', AppColors.success),
           AgreementStatus.expired => ('Expired', AppColors.error),
-          AgreementStatus.pending => ('Sign now', AppColors.warning),
-          null => ('Pending', AppColors.lightTextSecondary),
+          AgreementStatus.pending => ('Waiting', AppColors.warning),
+          AgreementStatus.notIssued || null => ('Not issued yet', AppColors.lightTextSecondary),
         },
         onTap: () => context.push(StaffRoutes.agreement),
       ),

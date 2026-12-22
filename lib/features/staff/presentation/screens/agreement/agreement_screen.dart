@@ -3,55 +3,59 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../../core/utils/date_formatter.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../../domain/models/staff_models.dart';
 import '../../navigation/staff_routes.dart';
 import '../../providers/staff_providers.dart';
 
-/// Employment agreement details screen.
+/// The staff member's agreements, as the server holds them (QA R9 / WP1.7).
+///
+/// Signing is done with the Relationship Manager: the RM starts it, a code
+/// comes to the staff member's phone, and the RM enters that code. The old
+/// drawn signature here was saved only on the phone and reached nobody.
 class AgreementScreen extends ConsumerWidget {
   const AgreementScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final agreement = ref.watch(staffAgreementProvider);
-    final pending = agreement.valueOrNull?.status == AgreementStatus.pending;
 
     return DsPage(
       title: 'Agreement',
-      subtitle: 'Review employment terms',
-      // `canPop()` is false when this is the only stack entry (refresh /
-      // direct URL load) — fall back to home so back always works.
+      subtitle: 'Your agreements with HomeGenny',
+      // Opened from an alert there may be nothing to go back to: go home.
       onBack: () => context.canPop() ? context.pop() : context.go(StaffRoutes.home),
       onRefresh: () async => ref.invalidate(staffAgreementProvider),
-      actions: [
-        DsPageAction(
-          icon: Icons.track_changes_rounded,
-          tooltip: 'Status',
-          onPressed: () => context.push(StaffRoutes.agreementStatus),
-        ),
-      ],
-      bottom: agreement.hasValue
-          ? (pending
-              ? DsGradientButton(
-                  label: 'Sign agreement',
-                  icon: Icons.draw_rounded,
-                  onPressed: () => context.push(StaffRoutes.agreementSignature),
-                )
-              : DsOutlineButton(
-                  label: 'View status',
-                  icon: Icons.track_changes_rounded,
-                  onPressed: () => context.push(StaffRoutes.agreementStatus),
-                ))
-          : null,
       body: dsAsyncBody(
         agreement,
         onRetry: () => ref.invalidate(staffAgreementProvider),
         builder: (data) {
-          final (color, icon, label, gradient) = switch (data.status) {
-            AgreementStatus.pending => (AppColors.warning, Icons.pending_actions_rounded, 'Pending signature', DsGradientCard.orange),
-            AgreementStatus.signed => (AppColors.success, Icons.verified_rounded, 'Signed', DsGradientCard.green),
-            AgreementStatus.expired => (AppColors.error, Icons.event_busy_rounded, 'Expired', DsGradientCard.red),
+          final (icon, label, gradient, line) = switch (data.status) {
+            AgreementStatus.signed => (
+                Icons.verified_rounded,
+                'Signed',
+                DsGradientCard.green,
+                data.signedAt != null ? 'Signed on ${DateFormatter.day(data.signedAt)}.' : 'Your agreement is signed.',
+              ),
+            AgreementStatus.pending => (
+                Icons.pending_actions_rounded,
+                'Waiting for signature',
+                DsGradientCard.orange,
+                'Your agreement is ready to sign with your Relationship Manager.',
+              ),
+            AgreementStatus.expired => (
+                Icons.event_busy_rounded,
+                'Expired',
+                DsGradientCard.red,
+                'Your Relationship Manager will issue a new agreement.',
+              ),
+            AgreementStatus.notIssued => (
+                Icons.hourglass_top_rounded,
+                'Not issued yet',
+                DsGradientCard.blue,
+                'Your Relationship Manager prepares the agreement once you are selected for work.',
+              ),
           };
           return [
             DsGradientCard(
@@ -66,21 +70,16 @@ class AgreementScreen extends ConsumerWidget {
                         const SizedBox(height: 12),
                         Text(
                           'Employment agreement',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
+                          style: GoogleFonts.plusJakartaSans(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          data.status == AgreementStatus.pending
-                              ? 'Read carefully, then sign below.'
-                              : 'A copy is kept on your profile.',
+                          line,
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 13,
+                            height: 1.4,
                             fontWeight: FontWeight.w600,
-                            color: Colors.white.withValues(alpha: 0.85),
+                            color: Colors.white.withValues(alpha: 0.88),
                           ),
                         ),
                       ],
@@ -91,36 +90,80 @@ class AgreementScreen extends ConsumerWidget {
                 ],
               ),
             ),
-            DsSection('Terms', trailing: DsPill(label, color: color)),
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: dsCardDecoration(),
-              child: _buildRichText(data.content),
-            ),
+            if (data.items.isNotEmpty) ...[
+              const DsSection('Your agreements'),
+              for (final item in data.items) _AgreementRow(item: item),
+            ],
+            if (data.status != AgreementStatus.signed) ...[
+              const DsSection('How signing works'),
+              DsStepList(
+                steps: [
+                  DsStep(
+                    title: 'Your RM prepares the agreement',
+                    subtitle: 'They go through the terms with you.',
+                    state: data.status == AgreementStatus.notIssued ? DsStepState.active : DsStepState.done,
+                  ),
+                  DsStep(
+                    title: 'A code comes to your phone',
+                    subtitle: 'By SMS and in this app\'s alerts, when your RM starts the signing.',
+                    state: data.status == AgreementStatus.pending ? DsStepState.active : DsStepState.locked,
+                    icon: Icons.sms_rounded,
+                  ),
+                  const DsStep(
+                    title: 'Tell the code to your RM',
+                    subtitle: 'Only to your RM, in person or on a call. That is your signature.',
+                    state: DsStepState.locked,
+                    icon: Icons.draw_rounded,
+                  ),
+                ],
+              ),
+            ],
           ];
         },
       ),
     );
   }
+}
 
-  Widget _buildRichText(String text) {
-    const companyName = 'HomeGenny Pvt. Ltd.';
-    final base = GoogleFonts.plusJakartaSans(fontSize: 14, color: const Color(0xFF374151), height: 1.75);
-    final parts = text.split(companyName);
-    if (parts.length == 1) return Text(text, style: base);
+class _AgreementRow extends StatelessWidget {
+  const _AgreementRow({required this.item});
+  final StaffAgreementItem item;
 
-    final spans = <InlineSpan>[];
-    for (var i = 0; i < parts.length; i++) {
-      spans.add(TextSpan(text: parts[i]));
-      if (i != parts.length - 1) {
-        spans.add(
-          TextSpan(
-            text: companyName,
-            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800, color: AppColors.primary),
+  @override
+  Widget build(BuildContext context) {
+    final (label, color) = switch (item.status) {
+      AgreementStatus.signed => ('Signed', AppColors.success),
+      AgreementStatus.pending => ('Waiting', AppColors.warning),
+      AgreementStatus.expired => ('Expired', AppColors.error),
+      AgreementStatus.notIssued => ('Not issued', AppColors.lightTextSecondary),
+    };
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: dsCardDecoration(),
+      child: Row(
+        children: [
+          const DsIconTile(Icons.description_rounded, size: 40),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.title,
+                  style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.lightTextPrimary),
+                ),
+                if (item.signedAt != null)
+                  Text(
+                    'Signed on ${DateFormatter.day(item.signedAt)}',
+                    style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: AppColors.lightTextSecondary),
+                  ),
+              ],
+            ),
           ),
-        );
-      }
-    }
-    return Text.rich(TextSpan(style: base, children: spans));
+          DsPill(label, color: color),
+        ],
+      ),
+    );
   }
 }

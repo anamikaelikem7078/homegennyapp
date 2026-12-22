@@ -39,7 +39,6 @@ abstract final class StaffRoutes {
 
   // Agreement
   static const String agreement = '/staff/agreement';
-  static const String agreementSignature = '/staff/agreement/signature';
   static const String agreementStatus = '/staff/agreement/status';
 
   // Deployment

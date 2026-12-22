@@ -7,7 +7,8 @@ enum PipelineStageStatus { completed, current, pending }
 enum DocumentApprovalStatus { pending, approved, rejected }
 
 /// Agreement status.
-enum AgreementStatus { pending, signed, expired }
+/// `notIssued`: the office has not prepared an agreement for this person yet.
+enum AgreementStatus { notIssued, pending, signed, expired }
 
 /// Video certification status.
 enum VideoCertStatus { pending, uploaded, approved, rejected }
@@ -404,6 +405,34 @@ class VideoCertPrompt {
 }
 
 /// Agreement model.
+/// One agreement as `GET /staff/agreement` lists it.
+class StaffAgreementItem {
+  const StaffAgreementItem({
+    required this.id,
+    required this.type,
+    required this.status,
+    this.signedAt,
+  });
+
+  final String id;
+
+  /// Server type code: A1, A1_EOR, A2, A2_SOW, STAFF_ENGAGEMENT, …
+  final String type;
+  final AgreementStatus status;
+  final String? signedAt;
+
+  /// Plain-English name for [type].
+  String get title => switch (type.toUpperCase()) {
+        'A1' || 'A1_EOR' => 'Agreement with HomeGenny',
+        'A2' => 'Work agreement with the family',
+        'A2_SOW' => 'Scope of work with the family',
+        'STAFF_ENGAGEMENT' => 'Engagement terms',
+        _ => 'Agreement',
+      };
+}
+
+/// The staff member's agreements (QA R9 / WP1.7). [status] is the overall
+/// answer: signed when the server says `hasSigned`.
 class StaffAgreement {
   const StaffAgreement({
     required this.id,
@@ -411,6 +440,7 @@ class StaffAgreement {
     required this.content,
     required this.status,
     required this.signedAt,
+    this.items = const [],
   });
 
   final String id;
@@ -418,6 +448,7 @@ class StaffAgreement {
   final String content;
   final AgreementStatus status;
   final String? signedAt;
+  final List<StaffAgreementItem> items;
 }
 
 /// Deployment info model — matches `GET /staff/deployment` exactly. No
