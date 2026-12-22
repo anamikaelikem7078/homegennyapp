@@ -457,10 +457,10 @@ abstract final class ClientDtoCodec {
         currentStaffName: json['currentStaffName'] as String? ?? json['staffName'] as String? ?? '',
         reason: json['reason'] as String? ?? '',
         status: _decodeReplacementStatus(json['status'] as String?),
-        requestedAt: json['createdAt'] as String? ?? json['requestedAt'] as String? ?? '',
+        requestedAt: json['raisedAt'] as String? ?? json['createdAt'] as String? ?? json['requestedAt'] as String? ?? '',
         newStaffName: json['newStaffName'] as String?,
-        estimatedDate: json['estimatedDate'] as String?,
-        remarks: json['remarks'] as String?,
+        estimatedDate: json['preferredDate'] as String? ?? json['estimatedDate'] as String?,
+        remarks: json['resolution'] as String? ?? json['remarks'] as String?,
       );
 
   // ── Replacement result ── (matches 201 body of POST /client/replacements)

@@ -161,7 +161,9 @@ class ClientRemoteDataSource extends BaseRemoteDataSource {
   Future<List<ClientReplacementRequest>> getReplacements() async {
     final json = await getJson(ApiConstants.clientReplacements);
     return ClientDtoCodec.decodeList(
-      json['items'] as List<dynamic>? ?? [],
+      // The server sends `requests` (QA R11 / WP1.9: reading `items` left
+      // the family's list always empty).
+      json['requests'] as List<dynamic>? ?? json['items'] as List<dynamic>? ?? [],
       ClientDtoCodec.decodeReplacementRequest,
     );
   }

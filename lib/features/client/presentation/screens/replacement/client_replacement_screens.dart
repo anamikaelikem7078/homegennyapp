@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -37,8 +36,6 @@ class ClientReplacementRequestScreen extends ConsumerStatefulWidget {
 class _ClientReplacementRequestScreenState extends ConsumerState<ClientReplacementRequestScreen> {
   final _reason = TextEditingController();
   bool _loading = false;
-  String _urgency = 'STANDARD';
-  String? _pickedFileName;
   // Placement to replace — required once the client has more than one staff
   // member placed; the backend 400s with "send placement_id to say which
   // one" if it's ambiguous.
@@ -48,16 +45,6 @@ class _ClientReplacementRequestScreenState extends ConsumerState<ClientReplaceme
   /// that didn't carry `placementId`.
   static String _placementOf(ClientAssignedStaff s) => s.placementId ?? s.staffId;
 
-  Future<void> _pickDocument() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['jpg', 'png', 'pdf'],
-    );
-    if (result != null && result.files.isNotEmpty) {
-      setState(() => _pickedFileName = result.files.first.name);
-    }
-  }
-
   @override
   void dispose() {
     _reason.dispose();
@@ -66,14 +53,14 @@ class _ClientReplacementRequestScreenState extends ConsumerState<ClientReplaceme
 
   Future<void> _submit() async {
     if (_reason.text.trim().isEmpty) {
-      context.showDsSnackBar('Please provide a reason', type: DsSnackBarType.warning);
+      context.showDsSnackBar('Please tell us why you want a different staff member.', type: DsSnackBarType.warning);
       return;
     }
     final assignedStaff = await ref.read(clientAssignedStaffProvider.future);
     if (!mounted) return;
     if (assignedStaff.length > 1 && _selectedPlacementId == null) {
       context.showDsSnackBar(
-        'You have more than one staff member placed — please pick who this is for',
+        'Please choose which staff member this is about.',
         type: DsSnackBarType.warning,
       );
       return;
@@ -81,7 +68,7 @@ class _ClientReplacementRequestScreenState extends ConsumerState<ClientReplaceme
     final placementId = _selectedPlacementId ?? (assignedStaff.length == 1 ? _placementOf(assignedStaff.first) : null);
     setState(() => _loading = true);
     final result = await ref.read(clientRepositoryProvider).requestReplacement(
-          reason: _reason.text,
+          reason: _reason.text.trim(),
           placementId: placementId,
         );
     if (!mounted) return;
@@ -101,11 +88,6 @@ class _ClientReplacementRequestScreenState extends ConsumerState<ClientReplaceme
   @override
   Widget build(BuildContext context) {
     final assignedStaff = ref.watch(clientAssignedStaffProvider).valueOrNull ?? const <ClientAssignedStaff>[];
-    const levels = [
-      ('LOW', 'Low', Icons.south_rounded, AppColors.success),
-      ('STANDARD', 'Standard', Icons.remove_rounded, AppColors.primary),
-      ('CRITICAL', 'Critical', Icons.priority_high_rounded, AppColors.error),
-    ];
 
     return DsPage(
       title: 'Request replacement',
@@ -175,32 +157,14 @@ class _ClientReplacementRequestScreenState extends ConsumerState<ClientReplaceme
           label: 'Reason',
           controller: _reason,
           icon: Icons.edit_note_rounded,
-          hint: 'Detail the nature of the problem…',
+          hint: 'e.g. Often late, and the work is not done properly',
           maxLines: 5,
           minLines: 4,
           textCapitalization: TextCapitalization.sentences,
         ),
-        const DsSection('Urgency level'),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final (value, label, icon, color) in levels)
-              DsChoiceChip(
-                label: label,
-                icon: icon,
-                color: color,
-                selected: _urgency == value,
-                onTap: () => setState(() => _urgency = value),
-              ),
-          ],
-        ),
-        const DsSection('Supporting document', trailing: DsPill('Optional', color: AppColors.lightTextSecondary)),
-        _UploadBox(fileName: _pickedFileName, onTap: _pickDocument, onClear: () => setState(() => _pickedFileName = null)),
         const SizedBox(height: 18),
         const DsNote(
-          title: 'Priority handling',
-          text: 'Our team responds within 15 minutes for critical issues.',
+          text: 'Your Relationship Manager is told at once and will contact you about the change.',
         ),
       ],
     );
@@ -271,70 +235,6 @@ class _StaffOption extends StatelessWidget {
   }
 }
 
-class _UploadBox extends StatelessWidget {
-  const _UploadBox({required this.fileName, required this.onTap, required this.onClear});
-  final String? fileName;
-  final VoidCallback onTap;
-  final VoidCallback onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    final picked = fileName != null;
-    return Material(
-      color: picked ? AppColors.primary.withValues(alpha: 0.05) : Colors.white,
-      borderRadius: BorderRadius.circular(22),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: picked ? AppColors.primary.withValues(alpha: 0.4) : AppColors.lightBorder,
-              width: 1.4,
-            ),
-          ),
-          child: Row(
-            children: [
-              DsIconTile(picked ? Icons.insert_drive_file_rounded : Icons.cloud_upload_rounded, size: 48),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      fileName ?? 'Upload a document',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
-                        color: picked ? AppColors.primary : AppColors.lightTextPrimary,
-                      ),
-                    ),
-                    Text(
-                      picked ? 'Tap to change' : 'JPEG, PNG or PDF · max 10 MB',
-                      style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.lightTextSecondary),
-                    ),
-                  ],
-                ),
-              ),
-              if (picked)
-                IconButton(
-                  tooltip: 'Remove',
-                  onPressed: onClear,
-                  icon: const Icon(Icons.close_rounded, color: AppColors.lightTextSecondary),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Replacement status.
 class ClientReplacementStatusScreen extends ConsumerWidget {
   const ClientReplacementStatusScreen({super.key});
 
