@@ -10,6 +10,7 @@ import '../../../../care/presentation/care_proof_capture.dart';
 import '../../../../care/presentation/care_providers.dart';
 import '../../../../care/presentation/care_widgets.dart';
 import '../../navigation/staff_routes.dart';
+import '../../providers/staff_providers.dart';
 
 void _backOrHome(BuildContext context) {
   if (context.canPop()) {
@@ -397,6 +398,9 @@ class _PlacementChecklistState extends ConsumerState<_PlacementChecklist> {
     final summary = _yesterday ? (dayAsync?.valueOrNull?.summary ?? const CareSummary()) : p.summary;
     final report = _yesterday ? dayAsync?.valueOrNull?.report : p.report;
     final date = _yesterday ? careYesterdayIst() : careTodayIst();
+    // Today's care is recorded only while checked in at this house (QA WP2.4).
+    final shift = ref.watch(staffPlacementsTodayProvider);
+    final offDuty = !_yesterday && shift.hasValue && shift.value!.checkedInAt != p.placementId;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -444,6 +448,23 @@ class _PlacementChecklistState extends ConsumerState<_PlacementChecklist> {
             message: p.hasPlan ? 'No medicines, checks or activities for this day.' : 'The family has not written a care plan yet.',
           )
         else ...[
+          if (offDuty) ...[
+            DsNote(
+              tone: DsNoteTone.info,
+              text: 'Check in at ${p.clientName} to record medicines, readings, meals and activities. '
+                  'The list below is for reading until then.',
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => context.push(StaffRoutes.checkIn),
+                icon: const Icon(Icons.login_rounded, size: 18),
+                label: const Text('Check in'),
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
           CareSummaryRow(summary: summary),
           const SizedBox(height: 12),
           for (final t in tasks)
@@ -451,7 +472,7 @@ class _PlacementChecklistState extends ConsumerState<_PlacementChecklist> {
               task: t,
               neverGive: neverGive,
               showProofChecklist: true,
-              actions: _actions(t, today: !_yesterday),
+              actions: offDuty ? null : _actions(t, today: !_yesterday),
             ),
         ],
         const SizedBox(height: 8),
@@ -682,11 +703,15 @@ class _ReadingSheetState extends State<_ReadingSheet> {
     super.dispose();
   }
 
-  Widget _numberField(TextEditingController c, String label, bool outside) => TextField(
+  Widget _numberField(TextEditingController c, String label, bool outside, {bool bp = false}) => TextField(
         controller: c,
         autofocus: c == _a,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+        // Blood pressure: whole numbers, at most 3 digits (QA WP2.4).
+        keyboardType: bp ? TextInputType.number : const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(bp ? RegExp(r'[0-9]') : RegExp(r'[0-9.]')),
+          LengthLimitingTextInputFormatter(bp ? 3 : 6),
+        ],
         textAlign: TextAlign.center,
         onChanged: (_) => setState(() {}),
         style: GoogleFonts.plusJakartaSans(
@@ -703,8 +728,11 @@ class _ReadingSheetState extends State<_ReadingSheet> {
     final unit = '${t.target['unit'] ?? ''}';
     final a = num.tryParse(_a.text);
     final b = num.tryParse(_b.text);
-    final outside = t.isBp ? t.isOutside(sys: a, dia: b) : t.isOutside(v: a);
-    final ready = t.isBp ? a != null && b != null : a != null;
+    final type = '${t.target['type'] ?? ''}';
+    // Impossible readings are typing mistakes: say so, and do not send them.
+    final problem = t.isBp ? VitalLimits.bpProblem(a, b) : VitalLimits.problem(type, a, unit);
+    final outside = problem == null && (t.isBp ? t.isOutside(sys: a, dia: b) : t.isOutside(v: a));
+    final ready = (t.isBp ? a != null && b != null : a != null) && problem == null;
     final range = t.isBp
         ? 'Safe: ${t.target['systolic_min']}–${t.target['systolic_max']} / ${t.target['diastolic_min']}–${t.target['diastolic_max']} $unit'
         : (t.target['min'] != null || t.target['max'] != null)
@@ -733,16 +761,20 @@ class _ReadingSheetState extends State<_ReadingSheet> {
               if (t.isBp)
                 Row(
                   children: [
-                    Expanded(child: _numberField(_a, 'Upper', outside)),
+                    Expanded(child: _numberField(_a, 'Upper ($unit)', outside, bp: true)),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       child: Text('/', style: GoogleFonts.plusJakartaSans(fontSize: 34, fontWeight: FontWeight.w800)),
                     ),
-                    Expanded(child: _numberField(_b, 'Lower', outside)),
+                    Expanded(child: _numberField(_b, 'Lower ($unit)', outside, bp: true)),
                   ],
                 )
               else
                 _numberField(_a, unit.isEmpty ? 'Reading' : 'Reading ($unit)', outside),
+              if (problem != null) ...[
+                const SizedBox(height: 10),
+                DsNote(tone: DsNoteTone.warning, text: '$problem Check the reading and enter it again.'),
+              ],
               if (outside) ...[
                 const SizedBox(height: 10),
                 const DsNote(

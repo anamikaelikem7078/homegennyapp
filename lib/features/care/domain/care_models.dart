@@ -924,3 +924,41 @@ class CareFile {
     return 'Photo saved';
   }
 }
+
+
+/// Readings a person can actually have — the same limits as the server
+/// (QA WP2.4). Outside them the reading is a typing mistake and is not sent.
+/// Temperature is in °F, as care plans store it.
+abstract final class VitalLimits {
+  static const Map<String, (num, num)> range = {
+    'SUGAR_FASTING': (20, 600),
+    'SUGAR_PP': (20, 600),
+    'SUGAR_RANDOM': (20, 600),
+    'TEMP': (86, 113),
+    'SPO2': (50, 100),
+    'PULSE': (20, 250),
+    'WEIGHT': (2, 250),
+  };
+  static const systolic = (50, 260);
+  static const diastolic = (30, 160);
+
+  /// Why [v] cannot be right for [type], or null when it is possible.
+  static String? problem(String? type, num? v, String unit) {
+    final r = range[type];
+    if (r == null || v == null) return null;
+    if (v < r.$1 || v > r.$2) {
+      final c = type == 'TEMP' ? ' (30–45 °C). Enter it in °F.' : '.';
+      return 'Must be between ${r.$1} and ${r.$2} $unit$c';
+    }
+    return null;
+  }
+
+  static String? bpProblem(num? sys, num? dia) {
+    if (sys == null || dia == null) return null;
+    if (sys < systolic.$1 || sys > systolic.$2 || dia < diastolic.$1 || dia > diastolic.$2) {
+      return 'Blood pressure must be ${systolic.$1}–${systolic.$2} (upper) over ${diastolic.$1}–${diastolic.$2} (lower) mmHg.';
+    }
+    if (dia >= sys) return 'The lower number must be smaller than the upper one.';
+    return null;
+  }
+}
