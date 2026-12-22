@@ -90,10 +90,11 @@ class _ClientMusterRollScreenState extends ConsumerState<ClientMusterRollScreen>
     setState(() => _signing = false);
     result.fold(
       onSuccess: (r) {
+        final upTo = r.signedUpTo == null ? '' : ' up to ${DateFormatter.day(r.signedUpTo)}';
         context.showDsSnackBar(
           r.daysConfirmed > 0
-              ? 'Signed. ${r.daysConfirmed == 1 ? '1 waiting day' : '${r.daysConfirmed} waiting days'} confirmed.'
-              : 'Attendance sheet signed',
+              ? 'Signed$upTo. ${r.daysConfirmed == 1 ? '1 waiting day' : '${r.daysConfirmed} waiting days'} confirmed.'
+              : 'Attendance sheet signed$upTo',
           type: DsSnackBarType.success,
         );
         ref

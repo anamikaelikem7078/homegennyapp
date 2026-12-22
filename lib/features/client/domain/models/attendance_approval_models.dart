@@ -47,6 +47,7 @@ class ApprovalDay {
     this.clientActionAt,
     this.deemedAt,
     this.resolutionNote,
+    this.closed = true,
   });
 
   factory ApprovalDay.fromJson(Map<String, dynamic> j) => ApprovalDay(
@@ -68,7 +69,12 @@ class ApprovalDay {
         clientActionAt: _str(j['client_action_at']),
         deemedAt: _str(j['deemed_at']),
         resolutionNote: _str(j['resolution_note']),
+        closed: j['closed'] != false,
       );
+
+  /// False while the staff member is still on duty that day: Confirm and
+  /// "Not right" wait until they check out or the day is over (QA WP2.7).
+  final bool closed;
 
   final String id;
   final String date; // YYYY-MM-DD
@@ -285,14 +291,17 @@ class MusterRoll {
 
 /// `POST /client/muster-rolls/sign` response.
 class MusterSignResult {
-  const MusterSignResult({this.version, this.status, this.daysConfirmed = 0});
+  const MusterSignResult({this.version, this.status, this.daysConfirmed = 0, this.signedUpTo});
 
   factory MusterSignResult.fromJson(Map<String, dynamic> j) => MusterSignResult(
         version: _num(j['version'])?.toInt(),
         status: _str(j['status']),
         daysConfirmed: _int(j['days_confirmed']),
+        signedUpTo: _str(j['signed_up_to']),
       );
 
+  /// A month still running is signed up to yesterday only (QA WP2.7).
+  final String? signedUpTo;
   final int? version;
   final String? status;
   final int daysConfirmed;

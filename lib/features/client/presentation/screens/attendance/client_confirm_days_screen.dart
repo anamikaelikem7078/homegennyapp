@@ -121,11 +121,11 @@ class _ClientConfirmDaysScreenState extends ConsumerState<ClientConfirmDaysScree
         ),
       ],
       bottom: switch (approvals.valueOrNull) {
-        final list? when _status == ClientDayStatus.pending && list.items.any((d) => d.isPending) => DsGradientButton(
+        final list? when _status == ClientDayStatus.pending && list.items.any((d) => d.isPending && d.closed) => DsGradientButton(
             label: 'Confirm all',
             icon: Icons.done_all_rounded,
             isLoading: _confirmingAll,
-            onPressed: _busy.isNotEmpty ? null : () => _approve(list.items.where((d) => d.isPending).toList(), all: true),
+            onPressed: _busy.isNotEmpty ? null : () => _approve(list.items.where((d) => d.isPending && d.closed).toList(), all: true),
           ),
         _ => null,
       },
@@ -282,7 +282,12 @@ class _DayCard extends StatelessWidget {
               style: small.copyWith(color: AppColors.success, fontWeight: FontWeight.w600),
             ),
           ],
-          if (day.isPending) ...[
+          if (day.isPending && !day.closed) ...[
+            const SizedBox(height: 12),
+            const DsNote(
+              text: 'On duty now. You can confirm this day, or say it is not right, after the staff member checks out.',
+            ),
+          ] else if (day.isPending) ...[
             const SizedBox(height: 12),
             if (busy)
               const Center(
@@ -387,11 +392,14 @@ Future<({String reason, String? actual})?> _askDispute(BuildContext context, App
                     textCapitalization: TextCapitalization.sentences,
                     onChanged: (_) => setSheetState(() {}),
                   ),
-                  if (reason.isNotEmpty && reason.length < 5) ...[
+                  // Why "Send to RM" is not ready yet, always in view (QA WP2.7).
+                  if (reason.length < 5) ...[
                     const SizedBox(height: 6),
                     Text(
-                      'At least 5 characters',
-                      style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.error),
+                      reason.isEmpty
+                          ? 'Write what was wrong to send it to your RM.'
+                          : 'A few more words, please (at least 5 characters).',
+                      style: GoogleFonts.plusJakartaSans(fontSize: 12, color: reason.isEmpty ? AppColors.lightTextSecondary : AppColors.error),
                     ),
                   ],
                   const SizedBox(height: 16),

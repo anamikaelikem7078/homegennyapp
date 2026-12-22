@@ -579,7 +579,15 @@ class _ClientRaiseAttendanceIssueScreenState extends ConsumerState<ClientRaiseAt
   final _message = TextEditingController();
   bool _loading = false;
 
-  static const _quick = ['Late arrival', 'Left early', 'Did not show up', 'Wrong check-in time'];
+  /// The quick pick is its own choice, never typed into the details, so
+  /// "Late arrival" and "Came at 11" can no longer run together (QA WP2.7).
+  static const _quick = [
+    ('LATE', 'Late arrival'),
+    ('LEFT_EARLY', 'Left early'),
+    ('ABSENT', 'Did not show up'),
+    ('WRONG_TIME', 'Wrong check-in time'),
+  ];
+  String? _kind;
 
   @override
   void dispose() {
@@ -587,18 +595,27 @@ class _ClientRaiseAttendanceIssueScreenState extends ConsumerState<ClientRaiseAt
     super.dispose();
   }
 
+  String get _label => _quick.firstWhere((q) => q.$1 == _kind, orElse: () => ('', '')).$2;
+
+  /// "Late arrival: Came at 11", or only one of the two.
+  String get _composed {
+    final details = _message.text.trim();
+    if (_kind == null) return details;
+    return details.isEmpty ? _label : '$_label: $details';
+  }
+
   Future<void> _submit() async {
-    if (_message.text.trim().isEmpty) {
-      context.showDsSnackBar('Please describe the issue', type: DsSnackBarType.warning);
+    if (_composed.length < 5) {
+      context.showDsSnackBar('Pick what happened, or describe the issue', type: DsSnackBarType.warning);
       return;
     }
     setState(() => _loading = true);
-    final result = await ref.read(clientRepositoryProvider).raiseAttendanceIssue(message: _message.text);
+    final result = await ref.read(clientRepositoryProvider).raiseAttendanceIssue(message: _composed, title: _kind);
     if (!mounted) return;
     setState(() => _loading = false);
     result.fold(
       onSuccess: (_) {
-        context.showDsSnackBar('Issue submitted', type: DsSnackBarType.success);
+        context.showDsSnackBar('Sent to your Relationship Manager', type: DsSnackBarType.success);
         context.pop();
       },
       onError: (f) => context.showDsSnackBar(f.message, type: DsSnackBarType.error),
@@ -657,14 +674,11 @@ class _ClientRaiseAttendanceIssueScreenState extends ConsumerState<ClientRaiseAt
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final q in _quick)
+            for (final (kind, label) in _quick)
               DsChoiceChip(
-                label: q,
-                selected: _message.text.trim() == q,
-                onTap: () => setState(() {
-                  _message.text = q;
-                  _message.selection = TextSelection.collapsed(offset: q.length);
-                }),
+                label: label,
+                selected: _kind == kind,
+                onTap: () => setState(() => _kind = _kind == kind ? null : kind),
               ),
           ],
         ),
@@ -673,7 +687,7 @@ class _ClientRaiseAttendanceIssueScreenState extends ConsumerState<ClientRaiseAt
           label: 'Describe the issue',
           controller: _message,
           icon: Icons.edit_note_rounded,
-          hint: 'e.g. Late arrival, early leave…',
+          hint: 'e.g. Came at 11, not 9',
           maxLines: 6,
           minLines: 4,
           onChanged: (_) => setState(() {}),

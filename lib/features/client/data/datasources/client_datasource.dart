@@ -96,7 +96,9 @@ class ClientRemoteDataSource extends BaseRemoteDataSource {
       data: {
         'message': message,
         if (staffId != null) 'staff_id': staffId,
-        if (title != null) 'title': title,
+        // The quick pick (LATE, LEFT_EARLY, ABSENT, WRONG_TIME): the server
+        // turns it into a dispute of the day (QA WP2.7).
+        if (title != null) 'kind': title,
       },
     );
   }
