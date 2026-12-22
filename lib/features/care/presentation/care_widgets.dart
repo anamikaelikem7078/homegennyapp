@@ -153,7 +153,7 @@ class CareTaskTile extends StatelessWidget {
               DsPill(label, color: color, icon: icon),
             ],
           ),
-          if (highlight || t.flags.isNotEmpty || t.underReview || t.acknowledgedAt != null && t.isOpen) ...[
+          if (highlight || t.flags.isNotEmpty || t.underReview || t.proofApproved || t.acknowledgedAt != null && t.isOpen) ...[
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,
@@ -165,7 +165,17 @@ class CareTaskTile extends StatelessWidget {
                   if (f != CareFlag.missed || t.status != CareTaskStatus.missed)
                     DsPill(CareFlag.label(f), color: f == CareFlag.late ? AppColors.warning : AppColors.error, icon: Icons.flag_rounded),
                 if (t.underReview) const DsPill('Under review', color: AppColors.lightTextSecondary, icon: Icons.fact_check_rounded),
+                if (t.proofApproved) const DsPill('Approved', color: AppColors.success, icon: Icons.verified_rounded),
               ],
+            ),
+          ],
+          // The RM's decision on the proof (WP2.3): counted as missed, and why.
+          if (t.proofRejected) ...[
+            const SizedBox(height: 8),
+            DsNote(
+              tone: DsNoteTone.danger,
+              text: 'Rejected by your RM${t.reviewNote == null || t.reviewNote!.trim().isEmpty ? '' : ': ${t.reviewNote!.trim()}'}. '
+                  'This task counts as missed.',
             ),
           ],
           if (neverGive != null && neverGive!.isNotEmpty && t.isMeal) ...[
@@ -511,7 +521,7 @@ class CarePhotoStrip extends StatelessWidget {
       );
 }
 
-/// Picks a photo (camera or gallery) and uploads it as [kind]; returns the
+/// Takes a photo with the camera and uploads it as [kind]; returns the
 /// file id, or null if cancelled/failed (failures are shown).
 Future<String?> carePickAndUpload(
   BuildContext context,
@@ -519,29 +529,18 @@ Future<String?> carePickAndUpload(
   required String placementId,
   String kind = 'PHOTO',
 }) async {
-  final source = await showModalBottomSheet<ImageSource>(
-    context: context,
-    builder: (c) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.photo_camera_rounded),
-            title: const Text('Take a photo'),
-            onTap: () => Navigator.pop(c, ImageSource.camera),
-          ),
-          ListTile(
-            leading: const Icon(Icons.photo_library_rounded),
-            title: const Text('Choose from gallery'),
-            onTap: () => Navigator.pop(c, ImageSource.gallery),
-          ),
-        ],
-      ),
-    ),
-  );
-  if (source == null) return null;
+  // Camera only (QA R20, WP2.3): a care photo from the gallery could be an
+  // old picture, or a screenshot that has nothing to do with the patient.
   // Keep photos well under the 5 MB limit.
-  final picked = await ImagePicker().pickImage(source: source, maxWidth: 1600, imageQuality: 80);
+  final XFile? picked;
+  try {
+    picked = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1600, imageQuality: 80);
+  } catch (_) {
+    if (context.mounted) {
+      context.showDsSnackBar('Could not open the camera. Check camera permission and try again.', type: DsSnackBarType.error);
+    }
+    return null;
+  }
   if (picked == null || !context.mounted) return null;
   final result = await ref.read(careApiProvider).uploadFile(
         placementId: placementId,

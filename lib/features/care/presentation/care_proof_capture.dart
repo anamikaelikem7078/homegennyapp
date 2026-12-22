@@ -106,12 +106,6 @@ Future<CareFile?> captureTaskProof(
             title: Text(video ? 'Record now' : 'Take a photo'),
             onTap: () => Navigator.pop(c, ImageSource.camera),
           ),
-          ListTile(
-            leading: const Icon(Icons.photo_library_rounded),
-            title: const Text('Choose from gallery'),
-            subtitle: const Text('Only a photo taken in the last 5 minutes is accepted'),
-            onTap: () => Navigator.pop(c, ImageSource.gallery),
-          ),
         ],
       ),
     ),
@@ -138,6 +132,8 @@ Future<CareFile?> captureTaskProof(
   String? path;
   Uint8List? bytes;
   DateTime capturedAt = returnedAt;
+  // The camera's own time from the photo's EXIF; null when the photo has none.
+  DateTime? cameraTime;
   if (video) {
     final size = await picked.length();
     if (size > ProofLimits.videoBytes) {
@@ -153,7 +149,8 @@ Future<CareFile?> captureTaskProof(
     }
   } else {
     final original = await picked.readAsBytes();
-    capturedAt = exifCaptureTime(original) ?? returnedAt;
+    cameraTime = exifCaptureTime(original);
+    capturedAt = cameraTime ?? returnedAt;
     final jpeg = await compressProofJpeg(original);
     if (jpeg == null) {
       if (context.mounted) context.showDsSnackBar('The photo is over 2 MB — compress it before uploading.', type: DsSnackBarType.error);
@@ -163,7 +160,11 @@ Future<CareFile?> captureTaskProof(
   }
 
   final position = await proofLocation();
-  final meta = await _deviceMeta();
+  final meta = {
+    ...await _deviceMeta(),
+    // The server sends a photo without it to the RM for review (WP2.3).
+    if (cameraTime != null) 'camera_time': cameraTime.toUtc().toIso8601String(),
+  };
   final result = await ref.read(careApiProvider).uploadProof(
         placementId: placementId,
         taskId: task.id,

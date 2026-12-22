@@ -506,6 +506,7 @@ class CareTask {
     this.reminderCount = 0,
     this.flags = const [],
     this.reviewStatus = 'NONE',
+    this.reviewNote,
     this.consumption,
     this.notConsumedReason,
     this.proof,
@@ -533,6 +534,7 @@ class CareTask {
         reminderCount: _num(j['reminder_count'])?.toInt() ?? 0,
         flags: _strings(j['flags']),
         reviewStatus: _str(j['review_status']) ?? 'NONE',
+        reviewNote: _str(j['review_note']),
         consumption: _str(j['consumption']),
         notConsumedReason: _str(j['not_consumed_reason']),
         proof: j['proof'] is Map<String, dynamic> ? CareProof.fromJson(j['proof'] as Map<String, dynamic>) : null,
@@ -572,8 +574,13 @@ class CareTask {
   /// LATE, PARTIAL_PROOF, GPS_MISMATCH, OUTSIDE_WINDOW, MISSED.
   final List<String> flags;
 
-  /// NONE, PENDING (RM will check), APPROVED, ESCALATED, EXCEPTION.
+  /// NONE, PENDING (RM will check), APPROVED, REJECTED, ESCALATED, EXCEPTION.
   final String reviewStatus;
+
+  /// The RM's reason, shown to the caretaker when the proof is rejected (WP2.3).
+  final String? reviewNote;
+  bool get proofApproved => reviewStatus == 'APPROVED';
+  bool get proofRejected => reviewStatus == 'REJECTED';
 
   /// Meals: FULL, PARTIAL or NOT_CONSUMED.
   final String? consumption;

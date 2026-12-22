@@ -48,8 +48,10 @@ abstract final class CareFlag {
   static const gpsMismatch = 'GPS_MISMATCH';
   static const outsideWindow = 'OUTSIDE_WINDOW';
   static const missed = 'MISSED';
+  static const noCameraTime = 'NO_CAMERA_TIME';
 
   static String label(String flag) => switch (flag) {
+        noCameraTime => 'No camera time',
         late => 'Late',
         partialProof => 'Photo missing',
         gpsMismatch => 'Location mismatch',
