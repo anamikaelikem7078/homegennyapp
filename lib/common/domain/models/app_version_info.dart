@@ -8,6 +8,7 @@ class AppVersionInfo extends Equatable {
     required this.forceUpdate,
     this.updateUrl,
     this.releaseNotes,
+    this.features = const <String, bool>{},
   });
 
   final int minimumVersionCode;
@@ -15,6 +16,9 @@ class AppVersionInfo extends Equatable {
   final bool forceUpdate;
   final String? updateUrl;
   final String? releaseNotes;
+
+  /// The server's feature switches (WP0.2); see `AppFeatures`.
+  final Map<String, bool> features;
 
   bool requiresUpdate(int currentVersionCode) {
     return currentVersionCode < minimumVersionCode || forceUpdate;
@@ -37,5 +41,6 @@ class AppVersionInfo extends Equatable {
         forceUpdate,
         updateUrl,
         releaseNotes,
+        features,
       ];
 }

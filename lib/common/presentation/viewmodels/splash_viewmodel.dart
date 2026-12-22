@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../../core/config/app_features.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/network/network_info.dart';
@@ -36,11 +37,16 @@ class SplashViewModel {
   SplashViewModel({
     required AuthRepository authRepository,
     required NetworkInfo networkInfo,
+    void Function(AppFeatures features)? onFeatures,
   })  : _authRepository = authRepository,
-        _networkInfo = networkInfo;
+        _networkInfo = networkInfo,
+        _onFeatures = onFeatures;
 
   final AuthRepository _authRepository;
   final NetworkInfo _networkInfo;
+
+  /// Receives the server's feature switches when the version check answers.
+  final void Function(AppFeatures features)? _onFeatures;
 
   Future<SplashResult> initialize() async {
     await Future<void>.delayed(AppConstants.splashMinDuration);
@@ -83,6 +89,7 @@ class SplashViewModel {
       final result = await _authRepository.checkAppVersion();
       return result.fold(
         onSuccess: (AppVersionInfo info) {
+          _onFeatures?.call(AppFeatures(info.features));
           if (info.requiresUpdate(currentCode)) {
             return SplashResult(
               destination: SplashDestination.updateRequired,
@@ -108,8 +115,13 @@ class SplashViewModel {
 }
 
 final splashViewModelProvider = Provider<SplashViewModel>((ref) {
+  final hive = ref.watch(hiveServiceProvider);
   return SplashViewModel(
     authRepository: ref.watch(authRepositoryProvider),
     networkInfo: ref.watch(networkInfoProvider),
+    onFeatures: (features) {
+      ref.read(appFeaturesProvider.notifier).state = features;
+      AppFeatures.save(hive, features);
+    },
   );
 });

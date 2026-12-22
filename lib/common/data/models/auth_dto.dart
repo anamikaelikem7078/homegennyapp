@@ -88,6 +88,7 @@ class AppVersionDto {
     required this.forceUpdate,
     this.updateUrl,
     this.message,
+    this.features = const <String, bool>{},
   });
 
   final int minimumVersionCode;
@@ -95,6 +96,7 @@ class AppVersionDto {
   final bool forceUpdate;
   final String? updateUrl;
   final String? message;
+  final Map<String, bool> features;
 
   factory AppVersionDto.fromJson(Map<String, dynamic> json) => AppVersionDto(
         minimumVersionCode: json['minimum_version_code'] as int? ??
@@ -106,5 +108,10 @@ class AppVersionDto {
         forceUpdate: json['force_update'] as bool? ?? json['forceUpdate'] as bool? ?? false,
         updateUrl: json['update_url'] as String? ?? json['updateUrl'] as String?,
         message: json['message'] as String?,
+        features: {
+          if (json['features'] is Map)
+            for (final e in (json['features'] as Map).entries)
+              if (e.key is String) e.key as String: e.value == true,
+        },
       );
 }

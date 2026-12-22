@@ -2,7 +2,6 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
-import 'firebase_options.dart';
 import '../constants/storage_keys.dart';
 import '../storage/hive_service.dart';
 import '../utils/logger.dart';
@@ -10,7 +9,7 @@ import '../utils/logger.dart';
 /// Background FCM message handler (must be top-level).
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  await Firebase.initializeApp();
+  if (Firebase.apps.isEmpty) await Firebase.initializeApp();
   AppLogger.i('Background message: ${message.messageId}');
 }
 
@@ -29,9 +28,13 @@ class FirebaseService {
     if (_initialized) return;
 
     try {
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
+      // Android starts the default Firebase app from google-services.json
+      // before Dart runs; starting it again (or with the placeholder values in
+      // firebase_options.dart) fails with "duplicate-app" and push never
+      // gets a token. iOS reads GoogleService-Info.plist the same way.
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp();
+      }
       _messaging = FirebaseMessaging.instance;
       _initialized = true;
 

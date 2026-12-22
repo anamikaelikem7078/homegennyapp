@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -301,7 +303,8 @@ class AuthRepositoryImpl implements AuthRepository {
       final currentCode = int.tryParse(packageInfo.buildNumber) ?? 1;
       final data = await _remote.checkAppVersion(
         versionCode: currentCode,
-        platform: 'mobile',
+        // The server keeps one update rule per platform.
+        platform: Platform.isIOS ? 'ios' : 'android',
       );
       final dto = AppVersionDto.fromJson(data);
       return Success(AppVersionInfo(
@@ -310,15 +313,12 @@ class AuthRepositoryImpl implements AuthRepository {
         forceUpdate: dto.forceUpdate,
         updateUrl: dto.updateUrl,
         releaseNotes: dto.message,
+        features: dto.features,
       ));
     } catch (e, stack) {
-      final packageInfo = await PackageInfo.fromPlatform();
-      final currentCode = int.tryParse(packageInfo.buildNumber) ?? 1;
-      return Success(AppVersionInfo(
-        minimumVersionCode: 1,
-        latestVersionCode: currentCode,
-        forceUpdate: false,
-      ));
+      // No answer: report the failure, so the splash lets the user in and the
+      // feature switches saved on the phone stay as they were (WP0.2).
+      return Error(ExceptionHandler.handle(e, stack));
     }
   }
 

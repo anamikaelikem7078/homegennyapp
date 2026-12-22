@@ -43,3 +43,8 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Firebase config files: kept out of git because the repo is public.
+# Get them from the Firebase console (project "homegenny").
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
