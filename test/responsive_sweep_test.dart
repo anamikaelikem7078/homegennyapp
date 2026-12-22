@@ -76,7 +76,6 @@ import 'package:homegennyapp/features/rm/presentation/screens/rm_trials_screen.d
 import 'package:homegennyapp/features/rm/presentation/screens/rm_upgrades_screen.dart';
 import 'package:homegennyapp/features/rm/presentation/screens/rm_verification_dashboard_screen.dart';
 import 'package:homegennyapp/features/staff/presentation/screens/agreement/agreement_screen.dart';
-import 'package:homegennyapp/features/staff/presentation/screens/agreement/agreement_status_screen.dart';
 import 'package:homegennyapp/features/staff/presentation/screens/attendance/attendance_history_screen.dart';
 import 'package:homegennyapp/features/staff/presentation/screens/attendance/attendance_hub_screen.dart';
 import 'package:homegennyapp/features/staff/presentation/screens/attendance/check_in_screen.dart';
@@ -175,11 +174,8 @@ final _screens = <String, Widget Function()>{
   'ClientStaffProfile': () => const ClientStaffProfileScreen(staffId: _staff),
   'ClientStaffAttendance': () =>
       const ClientStaffAttendanceScreen(staffId: _staff),
-  'ClientStaffExperience': () =>
-      const ClientStaffExperienceScreen(staffId: _staff),
   'ClientStaffPerformance': () =>
       const ClientStaffPerformanceScreen(staffId: _staff),
-  'ClientStaffSkills': () => const ClientStaffSkillsScreen(staffId: _staff),
   'ClientStaffRequestForm': () => const ClientStaffRequestFormScreen(),
   'ClientStaffRequests': () => const ClientStaffRequestsScreen(),
   'ClientStaffRequestDetail': () =>
@@ -190,7 +186,6 @@ final _screens = <String, Widget Function()>{
   'StaffTodaysTasks': () => const StaffTodaysTasksScreen(),
   'StaffActivePlacement': () => const StaffActivePlacementScreen(),
   'StaffAgreement': () => const AgreementScreen(),
-  'StaffAgreementStatus': () => const AgreementStatusScreen(),
   'StaffAttendanceHistory': () => const StaffAttendanceHistoryScreen(),
   'StaffAttendanceHub': () => const StaffAttendanceHubScreen(),
   'StaffCheckIn': () => const StaffCheckInScreen(),
