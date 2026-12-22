@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/data/repository_executor.dart';
+import '../../../../core/exceptions/failures.dart';
 import '../../../../core/utils/file_hash.dart';
 import '../../../../core/utils/result.dart';
 import '../../domain/models/staff_models.dart';
@@ -90,8 +91,20 @@ class StaffRepositoryImpl implements StaffRepository {
       );
 
   @override
-  Future<Result<StaffDocument>> getDocument(String id) =>
-      _executor.fetch(dummy: () => _dummy.getDocument(id));
+  Future<Result<StaffDocument>> getDocument(String id) async {
+    if (AppConfig.useDummyApi) return _executor.fetch(dummy: () => _dummy.getDocument(id));
+    // The server has no single-document endpoint: read it from the real list.
+    final list = await getDocuments();
+    return list.fold(
+      onSuccess: (docs) {
+        for (final d in docs) {
+          if (d.id == id) return Success(d);
+        }
+        return const Error(ServerFailure(message: 'This document was not found.'));
+      },
+      onError: (f) => Error(f),
+    );
+  }
 
   @override
   Future<Result<void>> uploadDocument(String name, String type, PlatformFile file) =>

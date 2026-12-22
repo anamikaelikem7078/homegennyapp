@@ -4,8 +4,15 @@ import '../exceptions/failures.dart';
 import '../network/network_info.dart';
 import '../utils/result.dart';
 
-/// Orchestrates remote → cache → local → dummy fallback for repositories.
+/// Orchestrates remote → cache → local for repositories.
+///
+/// Demo data (`dummy`) is used only in the demo build (`USE_DUMMY_API=true`).
+/// In the real build a call with no server handler fails, and a mutation with
+/// no server handler never reports success (QA R4 / WP1.2).
 class RepositoryExecutor {
+  /// Shown when a screen asks for something the server cannot do yet.
+  static const String notAvailable = 'This is not available yet.';
+
   RepositoryExecutor({
     required NetworkInfo networkInfo,
     bool? useDummyApi,
@@ -52,7 +59,9 @@ class RepositoryExecutor {
         if (cached != null) return Success(cached);
       }
 
-      if (dummy != null) return Success(await dummy());
+      if (connected && remote == null) {
+        return const Error(ServerFailure(message: notAvailable));
+      }
       return const Error(NetworkFailure(message: 'No network connection'));
     } catch (e, stack) {
       return Error(ExceptionHandler.handle(e, stack));
@@ -68,14 +77,13 @@ class RepositoryExecutor {
       if (_useDummyApi && dummy != null) {
         return Success(await dummy());
       }
+      if (remote == null) {
+        return const Error(ServerFailure(message: notAvailable));
+      }
       if (!await _networkInfo.isConnected) {
         return const Error(NetworkFailure(message: 'No network connection'));
       }
-      if (remote != null) {
-        return Success(await remote());
-      }
-      if (dummy != null) return Success(await dummy());
-      return const Error(NetworkFailure(message: 'No remote handler'));
+      return Success(await remote());
     } catch (e, stack) {
       return Error(ExceptionHandler.handle(e, stack));
     }
