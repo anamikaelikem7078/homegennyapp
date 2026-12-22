@@ -305,7 +305,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   borderRadius: BorderRadius.circular(11),
                 ),
                 child: const Icon(
-                  Icons.fingerprint_rounded,
+                  Icons.sms_rounded,
                   color: AppColors.secondary,
                   size: 20,
                 ),
