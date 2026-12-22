@@ -17,6 +17,7 @@ import '../../../domain/models/client_models.dart';
 import '../../navigation/client_routes.dart';
 import '../../providers/client_providers.dart';
 import '../../widgets/client_scaffold.dart';
+import '../../../../../core/config/app_features.dart';
 
 /// Saves a downloaded invoice HTML document to a temp file and opens the
 /// share sheet — the invoice number names the file, the invoice's DB id is
@@ -167,12 +168,14 @@ class _ClientPaymentsTabScreenState extends ConsumerState<ClientPaymentsTabScree
         ref.invalidate(clientInvoicesProvider);
         ref.invalidate(clientProfileProvider);
       },
+      // D13: the family sees invoices only; payment screens are switched off.
       actions: [
-        DsPageAction(
-          icon: Icons.history_rounded,
-          tooltip: context.l10n.paymentHistoryTitle,
-          onPressed: () => context.push(ClientRoutes.paymentHistory),
-        ),
+        if (context.features.payments)
+          DsPageAction(
+            icon: Icons.history_rounded,
+            tooltip: context.l10n.paymentHistoryTitle,
+            onPressed: () => context.push(ClientRoutes.paymentHistory),
+          ),
       ],
       body: dsAsyncBody(
         invoices,
@@ -194,8 +197,8 @@ class _ClientPaymentsTabScreenState extends ConsumerState<ClientPaymentsTabScree
                   children: [
                     Expanded(
                       child: DsHeroPillButton(
-                        label: context.l10n.payNow,
-                        icon: Icons.bolt_rounded,
+                        label: context.features.payments ? context.l10n.payNow : context.l10n.viewInvoice,
+                        icon: context.features.payments ? Icons.bolt_rounded : Icons.receipt_long_rounded,
                         onPressed: () => context.push(ClientRoutes.invoice),
                       ),
                     ),
@@ -205,14 +208,16 @@ class _ClientPaymentsTabScreenState extends ConsumerState<ClientPaymentsTabScree
             const DsSection('Quick actions'),
             Row(
               children: [
-                Expanded(
-                  child: _ActionTile(
-                    icon: Icons.history_rounded,
-                    title: context.l10n.paymentHistoryTitle,
-                    onTap: () => context.push(ClientRoutes.paymentHistory),
+                if (context.features.payments) ...[
+                  Expanded(
+                    child: _ActionTile(
+                      icon: Icons.history_rounded,
+                      title: context.l10n.paymentHistoryTitle,
+                      onTap: () => context.push(ClientRoutes.paymentHistory),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
+                  const SizedBox(width: 12),
+                ],
                 Expanded(
                   child: _ActionTile(
                     icon: Icons.download_rounded,
@@ -249,6 +254,7 @@ class _ClientPaymentsTabScreenState extends ConsumerState<ClientPaymentsTabScree
                   ),
                 ),
             ],
+            if (context.features.payments) ...[
             DsSection(context.l10n.autoPaySettings),
             Container(
               padding: const EdgeInsets.all(14),
@@ -295,6 +301,7 @@ class _ClientPaymentsTabScreenState extends ConsumerState<ClientPaymentsTabScree
               tone: DsNoteTone.success,
               text: context.l10n.securePaymentDesc,
             ),
+            ],
           ];
         },
       ),
@@ -407,7 +414,7 @@ class ClientInvoiceScreen extends ConsumerWidget {
           ),
         ],
       ],
-      bottom: inv == null
+      bottom: inv == null || !context.features.payments
           ? null
           : DsGradientButton(
               label: context.l10n.proceedToPayment,
@@ -769,7 +776,7 @@ class ClientPaymentStatusScreen extends ConsumerWidget {
         if (context.canPop()) context.pop();
       },
       onRefresh: () async => ref.invalidate(clientInvoicesProvider),
-      bottom: inv == null
+      bottom: inv == null || !context.features.payments
           ? null
           : DsGradientButton(
               label: 'Pay now',

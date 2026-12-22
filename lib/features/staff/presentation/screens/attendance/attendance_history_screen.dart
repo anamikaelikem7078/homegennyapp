@@ -9,6 +9,7 @@ import '../../../../../design_system/design_system.dart';
 import '../../../domain/models/staff_models.dart';
 import '../../navigation/staff_routes.dart';
 import '../../providers/staff_providers.dart';
+import '../../../../../core/config/app_features.dart';
 
 /// Real backend status values: "present" | "in_progress" | "absent"
 /// (see GET /staff/attendance/history) — there is no "late"/"leave".
@@ -46,12 +47,14 @@ class _StaffAttendanceHistoryScreenState extends ConsumerState<StaffAttendanceHi
       subtitle: 'Your daily check-ins',
       onBack: () => context.canPop() ? context.pop() : context.go(StaffRoutes.attendance),
       onRefresh: () async => ref.invalidate(staffAttendanceHistoryProvider),
+      // The monthly view does not read real data yet (QA WP1.1).
       actions: [
-        DsPageAction(
-          icon: Icons.calendar_month_rounded,
-          tooltip: 'Monthly view',
-          onPressed: () => context.push(StaffRoutes.monthlyAttendance),
-        ),
+        if (context.features.monthlyAttendance)
+          DsPageAction(
+            icon: Icons.calendar_month_rounded,
+            tooltip: 'Monthly view',
+            onPressed: () => context.push(StaffRoutes.monthlyAttendance),
+          ),
       ],
       body: dsAsyncBody(
         history,

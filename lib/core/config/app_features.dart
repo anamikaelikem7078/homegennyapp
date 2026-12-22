@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../di/injection.dart';
@@ -66,3 +67,9 @@ class AppFeatures {
 final appFeaturesProvider = StateProvider<AppFeatures>((ref) {
   return AppFeatures.loadSaved(ref.watch(hiveServiceProvider));
 });
+
+/// The switches from any widget, including plain StatelessWidgets. They are
+/// loaded at the splash version check, before any screen that uses them.
+extension AppFeaturesContext on BuildContext {
+  AppFeatures get features => ProviderScope.containerOf(this, listen: false).read(appFeaturesProvider);
+}

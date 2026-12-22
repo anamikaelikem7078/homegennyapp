@@ -17,6 +17,7 @@ import '../../providers/client_providers.dart';
 import '../../widgets/map_pin_picker.dart';
 import '../../../../../core/theme/theme_provider.dart';
 import '../../../../../core/utils/validators.dart';
+import '../../../../../core/config/app_features.dart';
 
 /// Profile tab.
 class ClientProfileTabScreen extends ConsumerWidget {
@@ -43,10 +44,11 @@ class ClientProfileTabScreen extends ConsumerWidget {
           return DsProfileView(
             title: l10n.profile,
             name: p.name,
-            role: l10n.premiumMember,
+            // No invented membership, dates or numbers (QA WP1.1).
+            role: 'Family account',
             idLabel: 'Member ID',
             idValue: idValue,
-            tagline: l10n.memberSince,
+            tagline: 'HomeGenny family',
             onBack: context.canPop() ? () => context.pop() : null,
             onSettings: () => context.push(ClientRoutes.settings),
             facts: [
@@ -76,24 +78,6 @@ class ClientProfileTabScreen extends ConsumerWidget {
                     : 'Not assigned yet',
               ),
             ],
-            stats: [
-              DsProfileStat(
-                label: l10n.services,
-                value: 12,
-                icon: Icons.cleaning_services_rounded,
-              ),
-              DsProfileStat(
-                label: l10n.rating,
-                value: 4.9,
-                decimals: 1,
-                icon: Icons.star_rounded,
-              ),
-              DsProfileStat(
-                label: l10n.credits,
-                value: 150,
-                icon: Icons.account_balance_wallet_rounded,
-              ),
-            ],
             sections: [
               DsProfileSection(
                 title: l10n.accountSettings,
@@ -109,11 +93,12 @@ class ClientProfileTabScreen extends ConsumerWidget {
                     subtitle: location.isEmpty ? null : location,
                     onTap: () => context.push(ClientRoutes.address),
                   ),
-                  DsProfileMenuItem(
-                    icon: Icons.credit_card_rounded,
-                    title: l10n.paymentMethods,
-                    onTap: () => context.push(ClientRoutes.paymentDetails),
-                  ),
+                  if (context.features.payments)
+                    DsProfileMenuItem(
+                      icon: Icons.credit_card_rounded,
+                      title: l10n.paymentMethods,
+                      onTap: () => context.push(ClientRoutes.paymentDetails),
+                    ),
                   DsProfileMenuItem(
                     icon: Icons.table_chart_rounded,
                     title: 'Monthly attendance sheet',

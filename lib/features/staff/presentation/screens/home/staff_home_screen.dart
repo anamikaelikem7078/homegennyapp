@@ -22,6 +22,7 @@ import '../care/staff_care_screens.dart';
 import '../care/staff_client_updates_screen.dart';
 import '../care/staff_cook_screens.dart';
 import '../care/staff_instruction_screens.dart';
+import '../../../../../core/config/app_features.dart';
 
 String _pretty(String s) => s
     .replaceAll('_', ' ')
@@ -573,15 +574,16 @@ class _RmCard extends StatelessWidget {
               ],
             ),
           ),
-          _RoundAction(
-            icon: Icons.chat_bubble_outline_rounded,
-            onTap: () => context.push(
-              Uri(
-                path: AppRoutes.chat,
-                queryParameters: {'recipientName': name, 'recipientRole': 'Relationship Manager'},
-              ).toString(),
+          if (context.features.chat)
+            _RoundAction(
+              icon: Icons.chat_bubble_outline_rounded,
+              onTap: () => context.push(
+                Uri(
+                  path: AppRoutes.chat,
+                  queryParameters: {'recipientName': name, 'recipientRole': 'Relationship Manager'},
+                ).toString(),
+              ),
             ),
-          ),
           if (phone.trim().isNotEmpty) ...[
             const SizedBox(width: 8),
             _RoundAction(

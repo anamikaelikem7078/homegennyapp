@@ -25,6 +25,7 @@ import '../../providers/client_providers.dart';
 import '../../widgets/client_scaffold.dart';
 import 'today_at_home_card.dart';
 import '../../../../../core/series/series_catalog.dart';
+import '../../../../../core/config/app_features.dart';
 
 /// Client home / dashboard tab.
 ///
@@ -132,7 +133,8 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> with Widget
                       ),
                       const _MonthAttendanceCard(),
                       const SizedBox(height: 16),
-                      const _CareShieldBanner(),
+                      // No insurance exists yet (QA WP1.1).
+                      if (context.features.insurance) const _CareShieldBanner(),
                       const SizedBox(height: 110), // room for the floating nav bar
                     ].animate(interval: 60.ms).fadeIn(duration: 360.ms).slideY(begin: 0.08, end: 0, curve: Curves.easeOutCubic),
                   ),
@@ -663,13 +665,15 @@ class _StaffActionsRow extends StatelessWidget {
         (Icons.record_voice_over_rounded, 'Instruct', () => context.push(ClientRoutes.instructions(pid), extra: name)),
       // The map screen handles off-shift / no-home-pin states itself.
       (Icons.location_on_rounded, 'Location', () => context.push(ClientRoutes.staffLiveMap(s.staffId))),
-      (
-        Icons.chat_bubble_outline_rounded,
-        'Chat',
-        () => context.push(
-          '${AppRoutes.chat}?recipientName=${Uri.encodeComponent(name)}&recipientRole=${Uri.encodeComponent(seriesLabel)}',
+      // Chat is off until replies reach a person (QA WP1.1).
+      if (context.features.chat)
+        (
+          Icons.chat_bubble_outline_rounded,
+          'Chat',
+          () => context.push(
+            '${AppRoutes.chat}?recipientName=${Uri.encodeComponent(name)}&recipientRole=${Uri.encodeComponent(seriesLabel)}',
+          ),
         ),
-      ),
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
@@ -811,7 +815,8 @@ class _QuickActionsGrid extends StatelessWidget {
       (Icons.person_add_alt_1_rounded, 'Request staff', AppColors.primary, () => context.push(ClientRoutes.staffRequestNew)),
       (Icons.event_note_rounded, 'Attendance', const Color(0xFF0D9488), () => context.push(ClientRoutes.attendanceHistory)),
       (Icons.receipt_long_rounded, 'Invoices', const Color(0xFF7C3AED), () => context.go(ClientRoutes.payments)),
-      (Icons.history_rounded, 'Payments', const Color(0xFF2563EB), () => context.push(ClientRoutes.paymentHistory)),
+      if (context.features.payments)
+        (Icons.history_rounded, 'Payments', const Color(0xFF2563EB), () => context.push(ClientRoutes.paymentHistory)),
       (Icons.swap_horiz_rounded, 'Replace', const Color(0xFFEA580C), () => context.push(ClientRoutes.replacementRequest)),
       (Icons.report_problem_rounded, 'Complaint', AppColors.error, () => context.push(ClientRoutes.complaintRaise)),
       if (hasCook) (Icons.tune_rounded, 'Food profile', const Color(0xFFD97706), () => context.push(ClientRoutes.foodProfile)),
@@ -1164,7 +1169,7 @@ class ClientPendingPaymentScreen extends ConsumerWidget {
       title: l10n.paymentRequired,
       onBack: () => _homeBack(context),
       onRefresh: () async => ref.invalidate(clientInvoicesProvider),
-      bottom: inv == null
+      bottom: inv == null || !context.features.payments
           ? null
           : DsGradientButton(
               label: l10n.payNow,
@@ -1238,18 +1243,20 @@ class ClientPendingPaymentScreen extends ConsumerWidget {
               subtitle: l10n.invoicePdfDesc(inv.id),
               onTap: () => context.push(ClientRoutes.invoice),
             ),
-            DsListCard(
-              icon: Icons.insights_rounded,
-              title: l10n.paymentStatus,
-              subtitle: l10n.pendingAuthorization,
-              onTap: () => context.push(ClientRoutes.paymentStatus),
-            ),
-            DsListCard(
-              icon: Icons.history_rounded,
-              title: l10n.paymentHistory,
-              subtitle: 'Your previous payments',
-              onTap: () => context.push(ClientRoutes.paymentHistory),
-            ),
+            if (context.features.payments) ...[
+              DsListCard(
+                icon: Icons.insights_rounded,
+                title: l10n.paymentStatus,
+                subtitle: l10n.pendingAuthorization,
+                onTap: () => context.push(ClientRoutes.paymentStatus),
+              ),
+              DsListCard(
+                icon: Icons.history_rounded,
+                title: l10n.paymentHistory,
+                subtitle: 'Your previous payments',
+                onTap: () => context.push(ClientRoutes.paymentHistory),
+              ),
+            ],
           ];
         },
       ),
@@ -1310,18 +1317,6 @@ class ClientAssignedStaffScreen extends ConsumerWidget {
                   icon: Icons.badge_rounded,
                   title: l10n.staffProfile,
                   onTap: () => context.push(ClientRoutes.staffProfile(staff.staffId)),
-                ),
-                DsListCard(
-                  margin: EdgeInsets.zero,
-                  icon: Icons.work_history_rounded,
-                  title: l10n.experience,
-                  onTap: () => context.push(ClientRoutes.staffExperience(staff.staffId)),
-                ),
-                DsListCard(
-                  margin: EdgeInsets.zero,
-                  icon: Icons.psychology_rounded,
-                  title: l10n.skills,
-                  onTap: () => context.push(ClientRoutes.staffSkills(staff.staffId)),
                 ),
                 DsListCard(
                   margin: EdgeInsets.zero,

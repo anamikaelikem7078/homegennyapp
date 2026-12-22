@@ -130,18 +130,6 @@ List<RouteBase> get clientRoutes => [
         ),
         routes: [
           GoRoute(
-            path: 'experience',
-            builder: (context, state) => ClientStaffExperienceScreen(
-              staffId: state.pathParameters['id']!,
-            ),
-          ),
-          GoRoute(
-            path: 'skills',
-            builder: (context, state) => ClientStaffSkillsScreen(
-              staffId: state.pathParameters['id']!,
-            ),
-          ),
-          GoRoute(
             path: 'attendance',
             builder: (context, state) => ClientStaffAttendanceScreen(
               staffId: state.pathParameters['id']!,

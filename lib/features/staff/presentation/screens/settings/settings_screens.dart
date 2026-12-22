@@ -14,6 +14,7 @@ import '../../../../../core/router/app_routes.dart';
 import '../../../../../core/theme/theme_provider.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../navigation/staff_routes.dart';
+import '../../../../../core/config/app_features.dart';
 
 void _back(BuildContext context, [String fallback = StaffRoutes.profile]) =>
     context.canPop() ? context.pop() : context.go(fallback);
@@ -102,31 +103,36 @@ class StaffSettingsScreen extends ConsumerWidget {
             ],
           ),
         ),
-        const DsSection('Preferences'),
-        DsListCard(
-          icon: Icons.translate_rounded,
-          title: context.l10n.languageSettings,
-          subtitle: 'Currently $langLabel',
-          onTap: () => context.push(StaffRoutes.settingsLanguage),
-        ),
-        DsListCard(
-          icon: Icons.palette_rounded,
-          title: context.l10n.themeSettings,
-          subtitle: 'Currently $themeLabel',
-          onTap: () => context.push(StaffRoutes.settingsTheme),
-        ),
-        const DsSection('Security'),
-        DsListCard(
-          icon: Icons.fingerprint_rounded,
-          title: 'Biometric login',
-          subtitle: 'Sign in with fingerprint or face',
-          onTap: () => context.push(StaffRoutes.settingsBiometric),
-        ),
+        // Hindi, dark theme and biometric login are off for now (QA WP1.1, D14).
+        if (context.features.hindi || context.features.darkTheme) const DsSection('Preferences'),
+        if (context.features.hindi)
+          DsListCard(
+            icon: Icons.translate_rounded,
+            title: context.l10n.languageSettings,
+            subtitle: 'Currently $langLabel',
+            onTap: () => context.push(StaffRoutes.settingsLanguage),
+          ),
+        if (context.features.darkTheme)
+          DsListCard(
+            icon: Icons.palette_rounded,
+            title: context.l10n.themeSettings,
+            subtitle: 'Currently $themeLabel',
+            onTap: () => context.push(StaffRoutes.settingsTheme),
+          ),
+        if (context.features.biometricLogin) ...[
+          const DsSection('Security'),
+          DsListCard(
+            icon: Icons.fingerprint_rounded,
+            title: 'Biometric login',
+            subtitle: 'Sign in with fingerprint or face',
+            onTap: () => context.push(StaffRoutes.settingsBiometric),
+          ),
+        ],
         const DsSection('Support'),
         DsListCard(
           icon: Icons.support_agent_rounded,
           title: 'Help & support',
-          subtitle: 'Chat, call or read FAQs',
+          subtitle: 'Read answers to common questions',
           onTap: () => context.push(StaffRoutes.help),
         ),
       ],

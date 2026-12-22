@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../../core/config/app_features.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../../domain/models/staff_models.dart';
 import '../../navigation/staff_routes.dart';
@@ -205,7 +206,7 @@ class _DocumentTile extends StatelessWidget {
                         shape: const StadiumBorder(),
                         child: InkWell(
                           customBorder: const StadiumBorder(),
-                          onTap: () => context.push(StaffRoutes.documentReupload(document.id)),
+                          onTap: () => context.push(context.features.documentReupload ? StaffRoutes.documentReupload(document.id) : StaffRoutes.documentsUpload),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                             child: Text(

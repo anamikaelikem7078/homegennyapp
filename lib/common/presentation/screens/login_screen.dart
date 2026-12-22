@@ -10,6 +10,7 @@ import '../../../core/utils/validators.dart';
 import '../../domain/models/user_role.dart';
 import '../viewmodels/login_viewmodel.dart';
 import '../widgets/role_picker_sheet.dart';
+import '../../../core/config/app_features.dart';
 // --- Palette ---
 const Color _brandBlue = Color(0xFF1A56FF);
 const Color _deepNavy = Color(0xFF0B1B4D);
@@ -232,11 +233,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                         const SizedBox(height: 18),
 
-                        _BiometricButton(
-                          onPressed: () =>
-                              context.push(AppRoutes.biometricLogin),
-                        ),
-                        const SizedBox(height: 26),
+                        // Biometric login is off until it is real (QA WP1.1, D14).
+                        if (context.features.biometricLogin) ...[
+                          _BiometricButton(
+                            onPressed: () =>
+                                context.push(AppRoutes.biometricLogin),
+                          ),
+                          const SizedBox(height: 26),
+                        ],
                         _buildSignUpFooter(),
                         const SizedBox(height: 12),
                       ]

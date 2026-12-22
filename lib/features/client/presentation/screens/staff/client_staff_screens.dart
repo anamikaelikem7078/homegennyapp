@@ -233,9 +233,9 @@ class ClientStaffTabScreen extends ConsumerWidget {
           final staff = list.first;
           final profile = ref.watch(clientStaffProfileProvider(staff.staffId)).valueOrNull;
           final deployed = staff.status == 'ACTIVE_DEPLOYED';
-          final skills = (profile?.skills.isNotEmpty ?? false)
-              ? profile!.skills
-              : [l10n.skill1, l10n.skill2, l10n.skill3, l10n.skill4, l10n.skill5, l10n.skill6];
+          // Only what the server knows about this person (QA WP1.1): no invented
+          // biography, past employers, skills or activity.
+          final skills = profile?.skills ?? const <String>[];
           final recent = history.take(14).toList();
 
           return [
@@ -283,55 +283,20 @@ class ClientStaffTabScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            DsSection(l10n.professionalProfile),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: dsCardDecoration(),
-              child: Text(
-                l10n.professionalProfileDesc,
-                style: GoogleFonts.plusJakartaSans(fontSize: 13.5, height: 1.55, color: const Color(0xFF374151)),
+            if (skills.isNotEmpty) ...[
+              DsSection(l10n.expertiseSkills),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (var i = 0; i < skills.length; i++)
+                    _SkillChip(label: skills[i])
+                        .animate(delay: (50 * i).ms)
+                        .fadeIn(duration: 250.ms)
+                        .scaleXY(begin: 0.85, end: 1, curve: Curves.easeOutBack),
+                ],
               ),
-            ),
-            DsSection(
-              l10n.workExperience,
-              trailing: TextButton(
-                onPressed: () => context.push(ClientRoutes.staffExperience(staff.staffId)),
-                child: Text('See all', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800)),
-              ),
-            ),
-            _TimelineEntry(
-              date: l10n.expDate1,
-              title: l10n.expTitle1,
-              company: l10n.expCompany1,
-              description: l10n.expDesc1,
-              active: true,
-              isLast: false,
-            ),
-            _TimelineEntry(
-              date: l10n.expDate2,
-              title: l10n.expTitle2,
-              company: l10n.expCompany2,
-              description: l10n.expDesc2,
-              isLast: true,
-            ),
-            DsSection(
-              l10n.expertiseSkills,
-              trailing: TextButton(
-                onPressed: () => context.push(ClientRoutes.staffSkills(staff.staffId)),
-                child: Text('See all', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800)),
-              ),
-            ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (var i = 0; i < skills.length; i++)
-                  _SkillChip(label: skills[i])
-                      .animate(delay: (50 * i).ms)
-                      .fadeIn(duration: 250.ms)
-                      .scaleXY(begin: 0.85, end: 1, curve: Curves.easeOutBack),
-              ],
-            ),
+            ],
             DsSection(l10n.attendanceRecordLabel),
             Container(
               padding: const EdgeInsets.all(16),
@@ -367,19 +332,6 @@ class ClientStaffTabScreen extends ConsumerWidget {
                     )
                   else
                     _DayDots(records: recent),
-                  const Divider(height: 28, color: AppColors.lightBorder),
-                  Text(
-                    l10n.recentActivity,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.lightTextPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  _ActivityItem(title: l10n.activity1, time: l10n.activityTime1),
-                  const SizedBox(height: 10),
-                  _ActivityItem(title: l10n.activity2, time: l10n.activityTime2),
                 ],
               ),
             ),
@@ -426,107 +378,6 @@ class _DayDots extends StatelessWidget {
   }
 }
 
-class _TimelineEntry extends StatelessWidget {
-  const _TimelineEntry({
-    required this.date,
-    required this.title,
-    required this.company,
-    required this.description,
-    required this.isLast,
-    this.active = false,
-  });
-
-  final String date;
-  final String title;
-  final String company;
-  final String description;
-  final bool isLast;
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 26,
-            child: Column(
-              children: [
-                const SizedBox(height: 18),
-                Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    color: active ? AppColors.primary : Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.primary, width: 3),
-                  ),
-                ),
-                if (!isLast)
-                  Expanded(
-                    child: Container(
-                      width: 2,
-                      margin: const EdgeInsets.symmetric(vertical: 4),
-                      color: AppColors.primary.withValues(alpha: 0.15),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(14),
-              decoration: dsCardDecoration(radius: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  DsPill(date, color: active ? AppColors.primary : AppColors.lightTextSecondary),
-                  const SizedBox(height: 8),
-                  Text(
-                    title,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.lightTextPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      const Icon(Icons.business_rounded, size: 14, color: AppColors.iconAccent),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text(
-                          company,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.lightTextSecondary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (description.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      description,
-                      style: GoogleFonts.plusJakartaSans(fontSize: 13, height: 1.5, color: const Color(0xFF374151)),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _SkillChip extends StatelessWidget {
   const _SkillChip({required this.label});
   final String label;
@@ -555,43 +406,6 @@ class _SkillChip extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ActivityItem extends StatelessWidget {
-  const _ActivityItem({required this.title, required this.time});
-  final String title;
-  final String time;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.primary, width: 2.5),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            title,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.lightTextPrimary,
-            ),
-          ),
-        ),
-        Text(
-          time,
-          style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: AppColors.lightTextSecondary),
-        ),
-      ],
     );
   }
 }
@@ -643,20 +457,6 @@ class ClientStaffProfileScreen extends ConsumerWidget {
             children: [
               DsListCard(
                 margin: EdgeInsets.zero,
-                icon: Icons.work_history_rounded,
-                title: l10n.experience,
-                subtitle: l10n.yearsInCare,
-                onTap: () => context.push(ClientRoutes.staffExperience(staffId)),
-              ),
-              DsListCard(
-                margin: EdgeInsets.zero,
-                icon: Icons.psychology_rounded,
-                title: l10n.skills,
-                subtitle: l10n.specialized,
-                onTap: () => context.push(ClientRoutes.staffSkills(staffId)),
-              ),
-              DsListCard(
-                margin: EdgeInsets.zero,
                 icon: Icons.calendar_month_rounded,
                 title: l10n.attendance,
                 subtitle: l10n.attendanceRecordSub,
@@ -666,7 +466,7 @@ class ClientStaffProfileScreen extends ConsumerWidget {
                 margin: EdgeInsets.zero,
                 icon: Icons.insights_rounded,
                 title: l10n.performance,
-                subtitle: l10n.topTier,
+                subtitle: 'Rating and reviews',
                 onTap: () => context.push(ClientRoutes.staffPerformance(staffId)),
               ),
             ],
@@ -682,276 +482,6 @@ class ClientStaffProfileScreen extends ConsumerWidget {
         ],
       ),
     );
-  }
-}
-
-/// Staff experience.
-class ClientStaffExperienceScreen extends ConsumerWidget {
-  const ClientStaffExperienceScreen({super.key, required this.staffId});
-  final String staffId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final profile = ref.watch(clientStaffProfileProvider(staffId));
-    final l10n = context.l10n;
-
-    return DsPage(
-      title: l10n.experience,
-      subtitle: l10n.curatedCareer,
-      onBack: () => _staffBack(context),
-      onRefresh: () async => ref.invalidate(clientStaffProfileProvider(staffId)),
-      body: dsAsyncBody(
-        profile,
-        onRetry: () => ref.invalidate(clientStaffProfileProvider(staffId)),
-        builder: (s) => [
-          DsGradientCard(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      DsGlassPill('${s.experience.length} ROLES', icon: Icons.work_history_rounded),
-                      const SizedBox(height: 12),
-                      Text(
-                        l10n.profJourneyExp,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 20,
-                          height: 1.2,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        s.fullName,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white.withValues(alpha: 0.8),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const DsFloatingIconTile(icon: Icons.workspace_premium_rounded),
-              ],
-            ),
-          ),
-          const DsSection('Focus areas'),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              DsChoiceChip(label: l10n.clinicalCare, selected: true, onTap: () {}),
-              for (final t in [l10n.patientAdvocacy, l10n.gerontology, l10n.caseManagement, l10n.medicationAdmin])
-                _SkillChip(label: t),
-            ],
-          ),
-          const DsSection('Journey'),
-          if (s.experience.isEmpty)
-            const DsEmptyBlock(
-              icon: Icons.work_off_rounded,
-              title: 'No experience listed',
-              message: 'Work history will appear here once it is added.',
-            )
-          else
-            for (var i = 0; i < s.experience.length; i++)
-              _TimelineEntry(
-                date: s.experience[i].duration,
-                title: s.experience[i].title,
-                company: s.experience[i].organization,
-                description: s.experience[i].description,
-                active: i == 0,
-                isLast: i == s.experience.length - 1,
-              ),
-          const SizedBox(height: 8),
-          DsNote(text: l10n.referencesAvailable),
-        ],
-      ),
-    );
-  }
-}
-
-/// Staff skills.
-class ClientStaffSkillsScreen extends ConsumerWidget {
-  const ClientStaffSkillsScreen({super.key, required this.staffId});
-  final String staffId;
-
-  static const _expertise = [
-    (
-      'Culinary & fine dining',
-      'Gourmet international cuisines, dietary specialisations including keto and vegan, and formal table service for entertaining.',
-      'Elite',
-      Icons.restaurant_rounded,
-      ['Cordon Bleu certified', 'Sommelier basics', 'Event management'],
-    ),
-    (
-      'Emergency response',
-      'Trauma response, paediatric CPR and chronic illness management, with complete discretion in health coordination.',
-      'Expert',
-      Icons.medical_services_rounded,
-      ['First aid', 'CPR certified'],
-    ),
-    (
-      'Estate stewardship',
-      'Specialist care for textiles, marble surfaces and art, plus wardrobe management and inventory of high-value perishables.',
-      'Elite',
-      Icons.cleaning_services_rounded,
-      ['Antique care', 'Organisation'],
-    ),
-  ];
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final profile = ref.watch(clientStaffProfileProvider(staffId));
-
-    return DsPage(
-      title: context.l10n.skills,
-      subtitle: 'Expertise & specialised skills',
-      onBack: () => _staffBack(context),
-      onRefresh: () async => ref.invalidate(clientStaffProfileProvider(staffId)),
-      body: dsAsyncBody(
-        profile,
-        onRetry: () => ref.invalidate(clientStaffProfileProvider(staffId)),
-        builder: (s) => [
-          DsGradientCard(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const DsGlassPill('CURATION OF EXCELLENCE', icon: Icons.auto_awesome_rounded),
-                      const SizedBox(height: 12),
-                      Text(
-                        '${s.skills.length} verified ${s.skills.length == 1 ? 'skill' : 'skills'}',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                      Text(
-                        s.fullName,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white.withValues(alpha: 0.8),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const DsFloatingIconTile(icon: Icons.psychology_rounded),
-              ],
-            ),
-          ),
-          if (s.skills.isNotEmpty) ...[
-            const DsSection('Verified skills'),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (var i = 0; i < s.skills.length; i++)
-                  _SkillChip(label: s.skills[i])
-                      .animate(delay: (40 * i).ms)
-                      .fadeIn(duration: 250.ms)
-                      .scaleXY(begin: 0.85, end: 1, curve: Curves.easeOutBack),
-              ],
-            ),
-          ],
-          const DsSection('Areas of expertise'),
-          DsAdaptiveGrid(
-            minItemWidth: 300,
-            children: [
-              for (var i = 0; i < _expertise.length; i++)
-                _ExpertiseCard(
-                  title: _expertise[i].$1,
-                  description: _expertise[i].$2,
-                  level: _expertise[i].$3,
-                  icon: _expertise[i].$4,
-                  tags: _expertise[i].$5,
-                  highlight: i == 1,
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          DsNote(
-            title: 'Looking for a specific certification?',
-            text: 'Ask your Relationship Manager — we can match a specialist to your home\'s needs.',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ExpertiseCard extends StatelessWidget {
-  const _ExpertiseCard({
-    required this.title,
-    required this.description,
-    required this.level,
-    required this.icon,
-    required this.tags,
-    this.highlight = false,
-  });
-
-  final String title;
-  final String description;
-  final String level;
-  final IconData icon;
-  final List<String> tags;
-  final bool highlight;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = highlight ? Colors.white : AppColors.lightTextPrimary;
-    final body = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: highlight ? Colors.white : AppColors.iconAccentSoft,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(icon, color: AppColors.iconAccent),
-            ),
-            const Spacer(),
-            highlight ? DsGlassPill(level.toUpperCase()) : DsPill(level, color: AppColors.primary),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Text(title, style: GoogleFonts.plusJakartaSans(fontSize: 16.5, fontWeight: FontWeight.w800, color: fg)),
-        const SizedBox(height: 6),
-        Text(
-          description,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 13,
-            height: 1.5,
-            color: highlight ? Colors.white.withValues(alpha: 0.85) : const Color(0xFF374151),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final t in tags)
-              highlight ? DsGlassPill(t.toUpperCase()) : DsPill(t, color: AppColors.iconAccent),
-          ],
-        ),
-      ],
-    );
-
-    if (highlight) return DsGradientCard(padding: const EdgeInsets.all(16), radius: 22, child: body);
-    return Container(padding: const EdgeInsets.all(16), decoration: dsCardDecoration(), child: body);
   }
 }
 
@@ -1175,10 +705,6 @@ class ClientStaffPerformanceScreen extends ConsumerWidget {
                     value: '${s.reviews.length}',
                     label: 'Reviews',
                   ),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: _MetricTile(icon: Icons.speed_rounded, value: '2h', label: 'Response'),
                 ),
               ],
             ),

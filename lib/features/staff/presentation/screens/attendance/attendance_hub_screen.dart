@@ -12,6 +12,7 @@ import '../../../domain/models/staff_models.dart';
 import '../../navigation/staff_routes.dart';
 import '../../providers/staff_providers.dart';
 import 'attendance_history_screen.dart';
+import '../../../../../core/config/app_features.dart';
 
 /// Attendance tab.
 class StaffAttendanceHubScreen extends ConsumerWidget {
@@ -49,12 +50,14 @@ class StaffAttendanceHubScreen extends ConsumerWidget {
         ref.invalidate(staffDeploymentProvider);
         ref.invalidate(staffPlacementsTodayProvider);
       },
+      // The monthly view does not read real data yet (QA WP1.1).
       actions: [
-        DsPageAction(
-          icon: Icons.calendar_month_rounded,
-          tooltip: 'Monthly view',
-          onPressed: () => context.push(StaffRoutes.monthlyAttendance),
-        ),
+        if (context.features.monthlyAttendance)
+          DsPageAction(
+            icon: Icons.calendar_month_rounded,
+            tooltip: 'Monthly view',
+            onPressed: () => context.push(StaffRoutes.monthlyAttendance),
+          ),
       ],
       body: [
         _ConsistencyCard(consistency: consistency, days: records.length),

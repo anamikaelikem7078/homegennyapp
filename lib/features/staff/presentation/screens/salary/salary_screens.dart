@@ -14,6 +14,7 @@ import '../../../../../design_system/design_system.dart';
 import '../../../domain/models/staff_models.dart';
 import '../../navigation/staff_routes.dart';
 import '../../providers/staff_providers.dart';
+import '../../../../../core/config/app_features.dart';
 
 /// Saves a downloaded payslip PDF to a temp file and opens the share sheet.
 Future<void> _saveAndSharePayslipPdf(List<int> bytes, String label) async {
@@ -250,13 +251,15 @@ class StaffSalaryScreen extends ConsumerWidget {
         subtitle: 'Your salary deposit account',
         onTap: () => context.push(StaffRoutes.bankDetails),
       ),
-      DsListCard(
-        margin: EdgeInsets.zero,
-        icon: Icons.receipt_long_rounded,
-        title: 'Tax declaration',
-        subtitle: 'Submit investment proofs for ${_currentFy()}',
-        onTap: () => context.push(StaffRoutes.taxDeclaration),
-      ),
+      // Tax declaration saves nothing yet (QA WP1.1).
+      if (context.features.taxDeclaration)
+        DsListCard(
+          margin: EdgeInsets.zero,
+          icon: Icons.receipt_long_rounded,
+          title: 'Tax declaration',
+          subtitle: 'Submit investment proofs for ${_currentFy()}',
+          onTap: () => context.push(StaffRoutes.taxDeclaration),
+        ),
     ];
 
     return DsPage(

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../../core/config/app_features.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../../domain/models/staff_models.dart';
 import '../../navigation/staff_routes.dart';
@@ -30,7 +31,7 @@ class StaffDocumentDetailScreen extends ConsumerWidget {
           ? DsGradientButton(
               label: 'Re-upload document',
               icon: Icons.upload_file_rounded,
-              onPressed: () => context.push(StaffRoutes.documentReupload(documentId)),
+              onPressed: () => context.push(context.features.documentReupload ? StaffRoutes.documentReupload(documentId) : StaffRoutes.documentsUpload),
             )
           : null,
       body: dsAsyncBody(

@@ -23,6 +23,9 @@ import '../presentation/screens/error_not_found_screen.dart';
 import 'app_routes.dart';
 import 'route_helpers.dart';
 import '../../common/domain/models/user_role.dart';
+import '../../features/staff/presentation/navigation/staff_routes.dart';
+import '../../features/client/presentation/navigation/client_routes.dart';
+import '../config/app_features.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -99,6 +102,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         if (location.startsWith('/client') && authState.user?.role != UserRole.client) {
           return authState.user?.role.dashboardRoute;
         }
+      }
+
+      // Screens that are switched off (QA WP1.1): never open them, even from an old link.
+      if (_switchedOff(location, ref.read(appFeaturesProvider))) {
+        return isAuthenticated ? authState.user?.role.dashboardRoute : AppRoutes.login;
       }
 
       return null;
@@ -213,3 +221,25 @@ final routerProvider = Provider<GoRouter>((ref) {
     ),
   );
 });
+
+/// Routes behind an app feature switch (QA WP1.1, D13, D14). All are off
+/// until the office turns them on in system settings.
+bool _switchedOff(String location, AppFeatures f) {
+  bool at(String route) => location == route || location.startsWith('$route/');
+  return (!f.chat && at(AppRoutes.chat)) ||
+      (!f.taxDeclaration && at(StaffRoutes.taxDeclaration)) ||
+      (!f.changePassword && (at(StaffRoutes.settingsPassword) || at(AppRoutes.changePassword))) ||
+      (!f.biometricLogin && (at(StaffRoutes.settingsBiometric) || at(AppRoutes.biometricLogin))) ||
+      (!f.darkTheme && at(StaffRoutes.settingsTheme)) ||
+      (!f.hindi && at(StaffRoutes.settingsLanguage)) ||
+      (!f.monthlyAttendance && at(StaffRoutes.monthlyAttendance)) ||
+      (!f.agreementSign && at(StaffRoutes.agreementSignature)) ||
+      (!f.documentReupload &&
+          location.startsWith('${StaffRoutes.documents}/') &&
+          location.endsWith('/reupload')) ||
+      (!f.payments &&
+          (at(ClientRoutes.paymentGateway) ||
+              at(ClientRoutes.paymentStatus) ||
+              at(ClientRoutes.paymentDetails) ||
+              at(ClientRoutes.paymentHistory)));
+}

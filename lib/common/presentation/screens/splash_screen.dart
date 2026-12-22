@@ -9,6 +9,7 @@ import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../providers/auth_provider.dart';
 import '../viewmodels/splash_viewmodel.dart';
+import '../../../core/config/app_features.dart';
 // --- Palette (matches the login hero) ---
 const Color _brand = Color(0xFF1A56FF);
 const Color _brandDark = Color(0xFF1238B8);
@@ -69,7 +70,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       case SplashDestination.login:
         route = AppRoutes.login;
       case SplashDestination.biometricLogin:
-        route = AppRoutes.biometricLogin;
+        // Biometric login is switched off for now (QA WP1.1).
+        route = context.features.biometricLogin ? AppRoutes.biometricLogin : AppRoutes.login;
       case SplashDestination.sessionExpired:
         sessionExpired = true;
         route = AppRoutes.sessionExpired;

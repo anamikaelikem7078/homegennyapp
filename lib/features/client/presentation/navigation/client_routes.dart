@@ -14,8 +14,6 @@ abstract final class ClientRoutes {
 
   // Staff
   static String staffProfile(String id) => '/client/staff/$id';
-  static String staffExperience(String id) => '/client/staff/$id/experience';
-  static String staffSkills(String id) => '/client/staff/$id/skills';
   static String staffAttendance(String id) => '/client/staff/$id/attendance';
   static String staffPerformance(String id) => '/client/staff/$id/performance';
   static String staffLiveMap(String id) => '/client/staff/$id/location';

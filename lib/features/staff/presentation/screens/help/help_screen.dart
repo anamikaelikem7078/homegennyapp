@@ -6,8 +6,14 @@ import '../../../../../core/router/app_routes.dart';
 import '../../../../../core/utils/communication_helper.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../navigation/staff_routes.dart';
+import '../../../../../core/config/app_features.dart';
 
 /// Help and support screen.
+/// Set these when the real helpline and support address exist; until then the
+/// cards stay hidden even if the switch is on (the old +1 800 number was a dummy).
+const _helplineNumber = '';
+const _supportEmail = '';
+
 class StaffHelpScreen extends StatelessWidget {
   const StaffHelpScreen({super.key});
 
@@ -24,9 +30,38 @@ class StaffHelpScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Chat, helpline and email stay hidden until they reach a real person
+    // (QA WP1.1; user, 2026-12-22). The helpline needs a real number first.
+    final f = context.features;
+    final contact = <Widget>[
+      if (f.chat)
+        DsListCard(
+          margin: EdgeInsets.zero,
+          icon: Icons.chat_bubble_rounded,
+          title: 'Chat with support',
+          subtitle: 'Your message reaches our team',
+          onTap: () => context.push(AppRoutes.chat),
+        ),
+      if (f.helpline && _helplineNumber.isNotEmpty)
+        DsListCard(
+          margin: EdgeInsets.zero,
+          icon: Icons.phone_rounded,
+          title: 'Call helpline',
+          subtitle: 'Talk to our support team directly',
+          onTap: () => CommunicationHelper.makePhoneCall(context, _helplineNumber, recipientName: 'HomeGenny Helpline'),
+        ),
+      if (f.emailSupport && _supportEmail.isNotEmpty)
+        DsListCard(
+          margin: EdgeInsets.zero,
+          icon: Icons.mail_rounded,
+          title: 'Email support',
+          subtitle: _supportEmail,
+          onTap: () => context.showDsSnackBar('Email us at $_supportEmail'),
+        ),
+    ];
     return DsPage(
       title: 'Help & support',
-      subtitle: 'We\'re here 24/7',
+      subtitle: 'Answers and contacts',
       onBack: () => context.canPop() ? context.pop() : context.go(StaffRoutes.home),
       body: [
         DsGradientCard(
@@ -49,7 +84,9 @@ class StaffHelpScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Chat, call or email — our team usually replies in minutes.',
+                      contact.isEmpty
+                          ? 'Answers to common questions. Your Relationship Manager can help with anything else.'
+                          : 'Chat, call or email — our team usually replies in minutes.',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 12.5,
                         height: 1.45,
@@ -65,36 +102,10 @@ class StaffHelpScreen extends StatelessWidget {
             ],
           ),
         ),
-        const DsSection('Contact us'),
-        DsAdaptiveGrid(
-          children: [
-            DsListCard(
-              margin: EdgeInsets.zero,
-              icon: Icons.chat_bubble_rounded,
-              title: 'Chat with support',
-              subtitle: 'Typical reply in under 2 minutes',
-              onTap: () => context.push(AppRoutes.chat),
-            ),
-            DsListCard(
-              margin: EdgeInsets.zero,
-              icon: Icons.phone_rounded,
-              title: 'Call helpline',
-              subtitle: 'Talk to our support team directly',
-              onTap: () => CommunicationHelper.makePhoneCall(
-                context,
-                '+18005550199',
-                recipientName: 'HomeGenny Helpline',
-              ),
-            ),
-            DsListCard(
-              margin: EdgeInsets.zero,
-              icon: Icons.mail_rounded,
-              title: 'Email support',
-              subtitle: 'For detailed questions or documents',
-              onTap: () => context.showDsSnackBar('Email us at support@homegenny.com'),
-            ),
-          ],
-        ),
+        if (contact.isNotEmpty) ...[
+          const DsSection('Contact us'),
+          DsAdaptiveGrid(children: contact),
+        ],
         DsSection('Frequently asked', trailing: DsPill('${_faqs.length} topics')),
         for (final (icon, q, a) in _faqs) DsExpandCard(icon: icon, title: q, child: Text(a)),
         const SizedBox(height: 8),

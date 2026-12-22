@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../../core/config/app_features.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../../../care/domain/cook_models.dart';
 import '../../../../care/presentation/care_providers.dart';
@@ -125,6 +126,9 @@ class _CookPlacementView extends ConsumerWidget {
         const SizedBox(height: 10),
         Row(
           children: [
+            // The family decides the menu; suggesting one stays off until the
+            // office turns it on (QA R35 / WP1.1).
+            if (context.features.suggestMenu) ...[
             Expanded(
               child: DsOutlineButton(
                 label: 'Suggest menu',
@@ -138,6 +142,7 @@ class _CookPlacementView extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 10),
+            ],
             Expanded(
               child: DsOutlineButton(
                 label: r.avg7d != null ? 'Rating ${r.avg7d}/5' : 'Ratings',

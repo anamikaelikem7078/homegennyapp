@@ -10,6 +10,7 @@ import '../../../../../design_system/design_system.dart';
 import '../../../domain/models/client_models.dart';
 import '../../navigation/client_routes.dart';
 import '../../providers/client_providers.dart';
+import '../../../../../core/config/app_features.dart';
 
 class ClientInvoiceScreen extends ConsumerWidget {
   const ClientInvoiceScreen({super.key});
@@ -101,7 +102,8 @@ class ClientInvoiceScreen extends ConsumerWidget {
           ],
         ),
       ),
-      bottomNavigationBar: invoice == null || paid
+      // D13: no payment from the app; the invoice is shown only.
+      bottomNavigationBar: invoice == null || paid || !context.features.payments
           ? null
           : Container(
               decoration: BoxDecoration(
