@@ -117,6 +117,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   void setSessionExpired() {
+    // Only a signed-in session can expire. After a logout, screens still open
+    // underneath keep asking with the old token and get 401s; each one used to
+    // send the app back to "Session expired", then to login, and round again.
+    if (state.status != AuthStatus.authenticated) return;
     state = const AuthState(status: AuthStatus.sessionExpired);
   }
 

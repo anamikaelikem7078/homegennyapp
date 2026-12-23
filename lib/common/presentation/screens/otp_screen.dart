@@ -44,11 +44,18 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     super.initState();
     _otpController.addListener(() {
       setState(() {});
-      if (_otpController.text.length == 6 && !ref.read(otpViewModelProvider).isLoading) {
+      // The controller also notifies on cursor and focus changes: send each
+      // code once, or the same code goes again after it was used and the
+      // server answers "This OTP has expired".
+      final code = _otpController.text;
+      if (code.length == 6 && code != _sentCode && !ref.read(otpViewModelProvider).isLoading) {
         _verify();
       }
     });
   }
+
+  /// The code already sent to the server; cleared when it fails, so a retyped one goes.
+  String? _sentCode;
 
   @override
   void dispose() {
@@ -63,6 +70,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       context.showAppSnackBar('Please enter all 6 digits', isError: true);
       return;
     }
+    if (ref.read(otpViewModelProvider).isLoading) return;
+    _sentCode = otp;
 
     final outcome = await ref
         .read(otpViewModelProvider.notifier)
@@ -93,6 +102,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
         // Office accounts work on the website, not in the app (QA R12).
         await showOfficeAccountDialog(context);
       case OtpFailed():
+        _sentCode = null;
         _otpController.clear();
         _focusNode.requestFocus();
     }
