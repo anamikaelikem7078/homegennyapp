@@ -81,7 +81,7 @@ class TodayAtHomeCard extends ConsumerWidget {
     final s = staff;
     final statusColor = snapshotStatusColor(s.statusToday);
     final (attText, attColor) = attendanceLabel(s.today, s.deployment);
-    final name = s.firstName.isEmpty ? 'Staff' : s.firstName;
+    final name = s.fullName.isNotEmpty ? s.fullName : (s.firstName.isEmpty ? 'Staff' : s.firstName);
     final seriesLabel = s.seriesLabel.isNotEmpty ? s.seriesLabel : SeriesDisplay.label(s.series);
     final trialEnds = s.deployment.trialEnds;
     final today = DateTime.tryParse(snapshotDate);

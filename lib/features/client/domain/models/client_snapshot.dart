@@ -45,6 +45,7 @@ class SnapshotStaff {
     required this.placementId,
     required this.staffId,
     required this.firstName,
+    this.fullName = '',
     required this.series,
     required this.seriesLabel,
     required this.deployment,
@@ -61,6 +62,7 @@ class SnapshotStaff {
       placementId: json['placement_id']?.toString() ?? '',
       staffId: staff['id']?.toString() ?? '',
       firstName: staff['first_name'] as String? ?? '',
+      fullName: staff['full_name'] as String? ?? '',
       series: staff['series'] as String? ?? '',
       seriesLabel: staff['series_label'] as String? ?? '',
       photoUrl: staff['photo_url'] as String?,
@@ -75,6 +77,9 @@ class SnapshotStaff {
   final String placementId;
   final String staffId;
   final String firstName;
+
+  /// WP4.3: cards show the full name; empty from an older server.
+  final String fullName;
 
   /// Short code: UC / SC / CK…
   final String series;

@@ -218,12 +218,16 @@ class ClientStaffLastLocation {
     this.atHome,
     this.label,
     this.stale = false,
+    this.batteryPct,
   });
 
   final String at;
   final double lat;
   final double lng;
   final int? accuracyM;
+
+  /// The staff phone's battery at that point (WP4.3), when the app sent it.
+  final int? batteryPct;
   final int? distanceM;
   final bool? atHome;
 

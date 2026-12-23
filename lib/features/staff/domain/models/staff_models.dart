@@ -1160,6 +1160,7 @@ class LocationPoint {
     required this.longitude,
     required this.recordedAt,
     this.accuracy,
+    this.battery,
   });
 
   final double latitude;
@@ -1167,10 +1168,14 @@ class LocationPoint {
   final DateTime recordedAt;
   final double? accuracy;
 
+  /// Phone battery 0–100 at the time of the fix (WP4.3); the family map shows it.
+  final int? battery;
+
   Map<String, dynamic> toJson() => {
         'latitude': latitude,
         'longitude': longitude,
         if (accuracy != null) 'accuracy': accuracy!.round(),
+        if (battery != null) 'battery': battery,
         'recorded_at': recordedAt.toUtc().toIso8601String(),
       };
 
@@ -1184,6 +1189,7 @@ class LocationPoint {
       longitude: lng,
       recordedAt: at,
       accuracy: (json['accuracy'] as num?)?.toDouble(),
+      battery: (json['battery'] as num?)?.toInt(),
     );
   }
 }

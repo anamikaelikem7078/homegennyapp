@@ -249,7 +249,7 @@ class _ClientPaymentsTabScreenState extends ConsumerState<ClientPaymentsTabScree
                   subtitle: '${i.invoiceNumber} · ${CurrencyFormatter.inr(i.totalAmount)}'
                       '${i.creditedAmount > 0 ? '\n${_creditNoteLabel(i.creditedAmount)}' : ''}',
                   trailing: DsPill(
-                    _isPaidStatus(i.status) ? 'Paid' : 'Due ${DateFormatter.day(i.dueDate)}',
+                    _invoiceStatusLabel(i.status, i.dueDate),
                     color: _isPaidStatus(i.status) ? AppColors.success : AppColors.warning,
                   ),
                   onTap: () => context.push(
@@ -362,6 +362,20 @@ class _ActionTile extends StatelessWidget {
 }
 
 bool _isPaidStatus(String status) => status.toUpperCase() == 'PAID';
+
+/// WP4.3: the invoice's own status in words — "Sent · due 5 Jan", "Paid",
+/// "Part paid", "Overdue" — instead of only Paid or Due.
+String _invoiceStatusLabel(String status, String dueDate) {
+  final s = status.toUpperCase();
+  if (s == 'PAID') return 'Paid';
+  if (s == 'PARTIALLY_PAID' || s == 'PARTIAL') return 'Part paid';
+  final due = DateTime.tryParse(dueDate)?.toLocal();
+  final now = DateTime.now();
+  if (s == 'OVERDUE' || (due != null && DateTime(due.year, due.month, due.day).isBefore(DateTime(now.year, now.month, now.day)))) {
+    return 'Overdue';
+  }
+  return 'Sent · due ${DateFormatter.day(dueDate)}';
+}
 
 /// "Credit note −₹500".
 String _creditNoteLabel(double amount) => 'Credit note −${CurrencyFormatter.inr(amount)}';

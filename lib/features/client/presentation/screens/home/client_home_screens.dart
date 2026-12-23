@@ -105,7 +105,14 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> with Widget
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
-                _HomeHeader(data: data, staffCount: staff.length),
+                // WP4.3: "Staff at home" counts only staff checked in right now;
+                // without today's snapshot it falls back to staff placed here.
+                _HomeHeader(
+                  data: data,
+                  staffCount: snapshotStaff == null
+                      ? staff.length
+                      : snapshotStaff.where((x) => x.today.checkIn != null && x.today.checkOut == null).length,
+                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
                   child: Column(

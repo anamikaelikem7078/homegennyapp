@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:battery_plus/battery_plus.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../../../core/di/injection.dart';
@@ -140,12 +141,19 @@ class LocationSharingService {
     if (last != null && now.difference(last).inSeconds < _intervalSec - 15) return;
     _lastQueuedAt = now;
 
+    int? battery;
+    try {
+      battery = await Battery().batteryLevel;
+    } catch (_) {
+      battery = null; // Not available on this phone: the point goes without it.
+    }
     final queue = _readQueue()
       ..add(LocationPoint(
         latitude: position.latitude,
         longitude: position.longitude,
         accuracy: position.accuracy > 0 ? position.accuracy : null,
         recordedAt: position.timestamp,
+        battery: battery,
       ));
     await _writeQueue(queue);
     await flush();

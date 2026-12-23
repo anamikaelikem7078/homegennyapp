@@ -286,6 +286,7 @@ abstract final class ClientDtoCodec {
       atHome: json['at_home'] as bool?,
       label: json['label'] as String?,
       stale: json['stale'] as bool? ?? false,
+      batteryPct: (json['battery_pct'] as num?)?.toInt(),
     );
   }
 

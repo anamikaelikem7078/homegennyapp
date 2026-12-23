@@ -260,8 +260,9 @@ class _Header extends StatelessWidget {
         title = since == null ? '$name · Present' : '$name · Present since ${DateFormatter.since(since)}';
         if (last != null) {
           label = last.label;
-          labelColor = last.atHome == false ? AppColors.error : AppColors.success;
-          sub = last.stale ? 'Location not updated since ${DateFormatter.time(last.at)}' : _ago(last.at);
+          labelColor = last.stale ? AppColors.warning : last.atHome == false ? AppColors.error : AppColors.success;
+          sub = (last.stale ? 'Location not updated since ${DateFormatter.time(last.at)}' : _ago(last.at)) +
+              (last.batteryPct != null ? ' · Phone battery ${last.batteryPct}%' : '');
         } else {
           sub = 'Waiting for the first location update';
         }

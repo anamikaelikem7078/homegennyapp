@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../../core/extensions/context_extensions.dart';
 import '../../../../../design_system/design_system.dart';
+import '../../../../../core/utils/date_formatter.dart';
 import '../../../domain/models/client_models.dart';
 import '../../navigation/client_routes.dart';
 import '../../providers/client_providers.dart';
@@ -608,7 +609,7 @@ class _LogCard extends StatelessWidget {
         ? (AppColors.error, 'Absent', Icons.cancel_rounded)
         : _isLate(r.status)
             ? (AppColors.warning, 'Delayed', Icons.schedule_rounded)
-            : (AppColors.success, 'On time', Icons.check_circle_rounded);
+            : (AppColors.success, 'Present', Icons.check_circle_rounded);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
@@ -622,11 +623,13 @@ class _LogCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  r.date,
+                  DateFormatter.day(r.date),
                   style: GoogleFonts.plusJakartaSans(fontSize: 14.5, fontWeight: FontWeight.w800, color: AppColors.lightTextPrimary),
                 ),
                 Text(
-                  'In ${r.checkIn ?? '—'}  ·  Out ${r.checkOut ?? '—'}',
+                  // WP4.3: readable times, not the raw ISO text.
+                  'In ${DateFormatter.time(r.checkIn, fallback: '—')}  ·  Out ${DateFormatter.time(r.checkOut, fallback: '—')}'
+                      '${r.worked != null ? '  ·  ${r.worked}' : ''}',
                   style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: AppColors.lightTextSecondary),
                 ),
               ],
