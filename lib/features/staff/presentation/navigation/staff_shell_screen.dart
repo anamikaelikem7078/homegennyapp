@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../common/presentation/providers/auth_provider.dart';
 import '../../../../design_system/widgets/layout/ds_role_layout.dart';
 import '../../data/services/location_sharing_service.dart';
+import '../providers/staff_providers.dart';
 import '../screens/attendance/location_consent.dart';
 
 /// Staff shell with bottom navigation (tablet uses rail).
@@ -41,10 +42,55 @@ class StaffShellScreen extends ConsumerStatefulWidget {
   ConsumerState<StaffShellScreen> createState() => _StaffShellScreenState();
 }
 
-class _StaffShellScreenState extends ConsumerState<StaffShellScreen> {
+class _StaffShellScreenState extends ConsumerState<StaffShellScreen> with WidgetsBindingObserver {
+  bool _inBackground = false;
+
+  /// WP4.4: what the office changes (a quiz date, a placement, a reviewed
+  /// video) shows up when the app comes back to the front or a tab is opened,
+  /// instead of only after pull-to-refresh.
+  void _refreshTab(int index) {
+    switch (index) {
+      case 0:
+        ref.invalidate(staffDashboardProvider);
+        ref.invalidate(staffPlacementsTodayProvider);
+        ref.invalidate(staffTrainingHomeProvider);
+        ref.invalidate(staffTasksProvider);
+      case 1:
+        ref.invalidate(staffPipelineProvider);
+      case 2:
+        ref.invalidate(staffTodayAttendanceProvider);
+        ref.invalidate(staffPlacementsTodayProvider);
+        ref.invalidate(staffAttendanceHistoryProvider);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) _inBackground = true;
+    if (state == AppLifecycleState.resumed && _inBackground) {
+      _inBackground = false;
+      _refreshTab(widget.navigationShell.currentIndex);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant StaffShellScreen old) {
+    super.didUpdateWidget(old);
+    if (old.navigationShell.currentIndex != widget.navigationShell.currentIndex) {
+      _refreshTab(widget.navigationShell.currentIndex);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // After an app restart mid-shift, pick location sharing back up.
     if (hasLocationSharingConsent(ref)) {
       ref.read(locationSharingServiceProvider).resumeIfCheckedIn();

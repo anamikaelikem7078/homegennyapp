@@ -37,11 +37,24 @@ void _back(BuildContext context) => context.canPop() ? context.pop() : context.g
 /// Training home — study material + quizzes for every batch the staff member
 /// is (or was) enrolled in. Stays reachable regardless of pipeline stage,
 /// since a rescheduled quiz can arrive after the staff has moved on.
-class StaffTrainingScreen extends ConsumerWidget {
+class StaffTrainingScreen extends ConsumerStatefulWidget {
   const StaffTrainingScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StaffTrainingScreen> createState() => _StaffTrainingScreenState();
+}
+
+class _StaffTrainingScreenState extends ConsumerState<StaffTrainingScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // WP4.4: opening Training always reads the latest (a rescheduled quiz,
+    // a new batch) instead of what Home loaded earlier.
+    Future.microtask(() => ref.invalidate(staffTrainingHomeProvider));
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final home = ref.watch(staffTrainingHomeProvider);
 
     return DsPage(
@@ -844,6 +857,7 @@ class _StaffQuizScreenState extends ConsumerState<StaffQuizScreen> {
     result.fold(
       onSuccess: (r) {
         ref.invalidate(staffTrainingHomeProvider);
+        ref.invalidate(staffQuizStartProvider(widget.quizId));
         context.pushReplacement(StaffRoutes.trainingResult(r.attemptId));
       },
       onError: (f) => context.showDsSnackBar(f.message, type: DsSnackBarType.error),

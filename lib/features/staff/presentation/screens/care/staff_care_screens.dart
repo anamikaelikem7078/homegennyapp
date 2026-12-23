@@ -967,7 +967,23 @@ class _StaffCareReportScreenState extends ConsumerState<StaffCareReportScreen> {
     });
   }
 
+  /// WP4.4: the main parts of the report must be filled before it is saved.
+  String? _missing() {
+    if (!_meals.values.any((c) => c.text.trim().isNotEmpty)) return 'Please write what the patient ate (at least one meal).';
+    final water = int.tryParse(_water.text.trim());
+    if (water == null) return 'Please enter how much water the patient drank (ml).';
+    if (water < 0 || water > 10000) return 'Water must be between 0 and 10,000 ml.';
+    if (_sleepValue == null) return 'Please choose how the patient slept.';
+    if (_mood == null) return 'Please choose the patient\'s mood.';
+    return null;
+  }
+
   Future<void> _save() async {
+    final missing = _missing();
+    if (missing != null) {
+      context.showDsSnackBar(missing, type: DsSnackBarType.warning);
+      return;
+    }
     setState(() => _saving = true);
     final body = {
       'placement_id': widget.placementId,
@@ -990,7 +1006,7 @@ class _StaffCareReportScreenState extends ConsumerState<StaffCareReportScreen> {
       onSuccess: (_) {
         ref.invalidate(staffCareTodayProvider);
         ref.invalidate(careDayProvider);
-        context.showDsSnackBar('Report saved', type: DsSnackBarType.success);
+        context.showDsSnackBar('Daily report saved — the family can see it', type: DsSnackBarType.success);
         _backOrHome(context);
       },
       onError: (f) => context.showDsSnackBar(f.message, type: DsSnackBarType.error),
@@ -1042,7 +1058,6 @@ class _StaffCareReportScreenState extends ConsumerState<StaffCareReportScreen> {
             controller: _water,
             icon: Icons.water_drop_rounded,
             hint: 'e.g. 1500',
-            optional: true,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           ),

@@ -66,9 +66,11 @@ final staffTrainingHomeProvider = FutureProvider<TrainingHome>((ref) async {
 });
 
 /// Starts (or resumes) a quiz attempt — a family so each quiz id gets its
-/// own cached attempt while the user is on the quiz screen.
+/// own attempt while the user is on the quiz screen. Auto-disposed (WP4.4):
+/// it used to keep the first attempt for the whole session, so a retake
+/// after a reschedule re-sent answers to the attempt already graded.
 final staffQuizStartProvider =
-    FutureProvider.family<QuizAttemptStart, String>((ref, quizId) async {
+    FutureProvider.autoDispose.family<QuizAttemptStart, String>((ref, quizId) async {
   final result = await ref.watch(staffRepositoryProvider).startQuiz(quizId);
   return result.fold(
     onSuccess: (data) => data,

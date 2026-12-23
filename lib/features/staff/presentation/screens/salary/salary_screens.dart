@@ -774,9 +774,12 @@ class _StaffBankDetailsScreenState extends ConsumerState<StaffBankDetailsScreen>
   final _numberController = TextEditingController();
   final _bankNameController = TextEditingController();
   final _ifscController = TextEditingController();
+  /// WP4.4: the account number typed twice, so a slip of one digit is caught here.
+  final _confirmController = TextEditingController();
 
   @override
   void dispose() {
+    _confirmController.dispose();
     _holderController.dispose();
     _numberController.dispose();
     _bankNameController.dispose();
@@ -791,6 +794,7 @@ class _StaffBankDetailsScreenState extends ConsumerState<StaffBankDetailsScreen>
   void _startEditing(BankDetails b) {
     _holderController.text = b.accountHolderName;
     _numberController.text = '';
+    _confirmController.text = '';
     _bankNameController.text = b.bankName;
     _ifscController.text = b.ifsc;
     setState(() => _isEditing = true);
@@ -803,6 +807,10 @@ class _StaffBankDetailsScreenState extends ConsumerState<StaffBankDetailsScreen>
       context.showDsSnackBar('Account holder, account number and IFSC are required', type: DsSnackBarType.warning);
       return;
     }
+    if (_numberController.text.trim() != _confirmController.text.trim()) {
+      context.showDsSnackBar('The two account numbers do not match. Please check them.', type: DsSnackBarType.warning);
+      return;
+    }
     setState(() => _saving = true);
     final result = await ref.read(staffRepositoryProvider).updateBankDetails(
           accountHolderName: _holderController.text.trim(),
@@ -811,12 +819,12 @@ class _StaffBankDetailsScreenState extends ConsumerState<StaffBankDetailsScreen>
           bankName: _bankNameController.text.trim().isEmpty ? null : _bankNameController.text.trim(),
         );
     if (!mounted) return;
-    setState(() {
-      _saving = false;
-      _isEditing = false;
-    });
+    // WP4.4: the form closes only when the save worked; on an error what was
+    // typed stays, so the staff member fixes one field instead of starting over.
+    setState(() => _saving = false);
     result.fold(
       onSuccess: (_) {
+        setState(() => _isEditing = false);
         ref.invalidate(staffBankDetailsProvider);
         context.showDsSnackBar('Bank details updated — verification will be re-run', type: DsSnackBarType.success);
       },
@@ -825,6 +833,10 @@ class _StaffBankDetailsScreenState extends ConsumerState<StaffBankDetailsScreen>
       onError: (f) => context.showDsSnackBar(f.message, type: DsSnackBarType.error),
     );
   }
+
+  /// True once any account was saved (WP4.4: before that it is "Not added yet", not "verifying").
+  bool _added(BankDetails b) =>
+      b.accountNumberMasked.trim().isNotEmpty || b.last4.trim().isNotEmpty || b.accountHolderName.trim().isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -887,7 +899,7 @@ class _StaffBankDetailsScreenState extends ConsumerState<StaffBankDetailsScreen>
                         ),
                       ),
                       DsGlassPill(
-                        b.verified ? 'VERIFIED' : 'PENDING',
+                        b.verified ? 'VERIFIED' : (_added(b) ? 'PENDING' : 'NOT ADDED'),
                         icon: b.verified ? Icons.verified_rounded : Icons.hourglass_top_rounded,
                       ),
                     ],
@@ -952,6 +964,15 @@ class _StaffBankDetailsScreenState extends ConsumerState<StaffBankDetailsScreen>
             ),
             const SizedBox(height: 14),
             DsLabeledField(
+              label: 'Account number again',
+              controller: _confirmController,
+              icon: Icons.credit_card_rounded,
+              hint: 'Type the same number again',
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            ),
+            const SizedBox(height: 14),
+            DsLabeledField(
               label: 'Bank name',
               optional: true,
               controller: _bankNameController,
@@ -986,10 +1007,12 @@ class _StaffBankDetailsScreenState extends ConsumerState<StaffBankDetailsScreen>
             const SizedBox(height: 14),
             DsNote(
               tone: b.verified ? DsNoteTone.success : DsNoteTone.warning,
-              title: b.verified ? 'Verified account' : 'Pending verification',
+              title: b.verified ? 'Verified account' : (_added(b) ? 'Pending verification' : 'Not added yet'),
               text: b.verified
                   ? 'Salary will be deposited here${b.verifiedAt != null ? ' · verified ${b.verifiedAt}' : ''}.'
-                  : 'We\'re verifying this account. This usually takes a day.',
+                  : _added(b)
+                      ? 'We\'re verifying this account. This usually takes a day.'
+                      : 'Add your bank account so your salary can be paid. Tap "Edit details".',
             ),
           ],
           const SizedBox(height: 14),

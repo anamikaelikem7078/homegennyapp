@@ -186,6 +186,7 @@ class StaffRepositoryImpl implements StaffRepository {
               title: prompt.title,
               instructions: prompt.instructions,
               status: latest.status,
+              reviewNote: latest.reviewNote,
             );
           }).toList();
         },

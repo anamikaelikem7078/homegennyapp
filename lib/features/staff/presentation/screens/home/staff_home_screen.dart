@@ -178,7 +178,7 @@ class _WelcomeHeader extends ConsumerWidget {
         ),
       ],
       eyebrow: dsGreeting(),
-      eyebrowIcon: Icons.wb_sunny_rounded,
+      eyebrowIcon: dsGreetingIcon(),
       // A new sign-up has no name until the profile wizard is done — the
       // fallback is their phone or "Welcome".
       title: name == 'Welcome' || RegExp(r'^[0-9+ ]+$').hasMatch(name)

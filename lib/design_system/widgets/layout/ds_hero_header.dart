@@ -196,6 +196,14 @@ String dsGreeting([DateTime? now]) {
   return 'Good evening';
 }
 
+/// The icon that goes with [dsGreeting]: sun by day, moon at night (WP4.4).
+IconData dsGreetingIcon([DateTime? now]) {
+  final h = (now ?? DateTime.now()).hour;
+  if (h >= 6 && h < 17) return Icons.wb_sunny_rounded;
+  if (h >= 17 && h < 20) return Icons.wb_twilight_rounded;
+  return Icons.nightlight_round;
+}
+
 /// White pill CTA that sits on the hero (blue text, press-to-shrink).
 class DsHeroPillButton extends StatefulWidget {
   const DsHeroPillButton({

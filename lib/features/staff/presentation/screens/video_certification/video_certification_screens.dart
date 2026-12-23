@@ -308,6 +308,10 @@ class _PromptCard extends ConsumerWidget {
             prompt.instructions,
             style: GoogleFonts.plusJakartaSans(fontSize: 13, height: 1.5, color: const Color(0xFF374151)),
           ),
+          if (prompt.status == VideoCertStatus.rejected && prompt.reviewNote != null) ...[
+            const SizedBox(height: 10),
+            DsNote(tone: DsNoteTone.danger, title: 'Trainer\'s note', text: prompt.reviewNote!),
+          ],
           if (actionLabel != null) ...[
             const SizedBox(height: 12),
             Align(
@@ -1183,7 +1187,9 @@ class StaffVideoApprovalScreen extends ConsumerWidget {
               DsNote(
                 tone: DsNoteTone.danger,
                 title: 'Please record again',
-                text: 'This video didn\'t meet the guidelines. Go back to the list and tap Re-record.',
+                text: prompt.reviewNote != null
+                    ? 'Trainer\'s note: ${prompt.reviewNote}\n\nGo back to the list and tap Re-record.'
+                    : 'This video didn\'t meet the guidelines. Go back to the list and tap Re-record.',
               )
             else if (!approved)
               const DsNote(

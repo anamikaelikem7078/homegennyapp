@@ -396,12 +396,16 @@ class VideoCertPrompt {
     required this.title,
     required this.instructions,
     required this.status,
+    this.reviewNote,
   });
 
   final String id;
   final String title;
   final String instructions;
   final VideoCertStatus status;
+
+  /// Why the trainer rejected the latest video, when they said (WP4.4).
+  final String? reviewNote;
 }
 
 /// Agreement model.
@@ -489,7 +493,11 @@ class AttendanceRecord {
     this.visits = const [],
     this.workedMinutes,
     this.review,
+    this.house,
   });
+
+  /// The family's home this entry is for (WP4.4): staff at several houses see which.
+  final String? house;
 
   /// Every check-in / check-out of the day (WP2.2): "check in again" adds one.
   final List<AttendanceVisit> visits;

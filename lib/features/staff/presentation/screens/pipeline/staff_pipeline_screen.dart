@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../../core/utils/date_formatter.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../../domain/models/staff_models.dart';
 import '../../navigation/staff_routes.dart';
@@ -16,7 +17,7 @@ DsStepState _stepState(PipelineStageStatus s) => switch (s) {
     };
 
 String _subtitle(PipelineStage stage) => switch (stage.status) {
-      PipelineStageStatus.completed => 'Completed — ${stage.completedAt ?? 'recently'}',
+      PipelineStageStatus.completed => 'Completed — ${stage.completedAt == null ? 'recently' : DateFormatter.day(stage.completedAt)}',
       PipelineStageStatus.current => stage.description.isNotEmpty ? stage.description : 'In progress',
       PipelineStageStatus.pending => stage.description.isNotEmpty ? stage.description : 'Locked',
     };
@@ -228,7 +229,7 @@ class StaffPipelineStageScreen extends ConsumerWidget {
                 icon: Icons.event_available_rounded,
                 iconColor: AppColors.success,
                 title: 'Completed',
-                subtitle: stage.completedAt,
+                subtitle: DateFormatter.day(stage.completedAt),
               ),
             ],
             if (stage.status == PipelineStageStatus.current) ...[

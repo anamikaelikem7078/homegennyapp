@@ -113,7 +113,7 @@ class RmDashboardScreen extends ConsumerWidget {
         ),
       ],
       eyebrow: dsGreeting(),
-      eyebrowIcon: Icons.wb_sunny_rounded,
+      eyebrowIcon: dsGreetingIcon(),
       title: 'Hello, ${name.split(' ').first}',
       subtitle: "Here's your placement pipeline today.",
       floatingIcons: const [

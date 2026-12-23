@@ -161,6 +161,7 @@ abstract final class StaffDtoCodec {
         'visits': [for (final v in r.visits) {'check_in': v.checkIn, 'check_out': v.checkOut}],
         'worked_minutes': r.workedMinutes,
         'review': r.review,
+        'house': r.house,
       };
 
   static AttendanceRecord decodeAttendance(Map<String, dynamic> json) => AttendanceRecord(
@@ -178,6 +179,7 @@ abstract final class StaffDtoCodec {
               AttendanceVisit(checkIn: v['check_in'] as String, checkOut: v['check_out'] as String?),
         ],
         workedMinutes: (json['worked_minutes'] as num?)?.toInt(),
+        house: json['house'] as String?,
         review: json['review'] as String?,
       );
 
@@ -499,6 +501,7 @@ abstract final class StaffDtoCodec {
         promptKey: json['promptKey'] as String? ?? '',
         reviewStatus: json['reviewStatus'] as String? ?? 'PENDING',
         attemptNumber: json['attemptNumber'] as int? ?? 1,
+        reviewNote: (json['reviewNotes'] as String?)?.trim().isEmpty ?? true ? null : (json['reviewNotes'] as String).trim(),
       );
 
   static const _monthNames = [
@@ -846,12 +849,16 @@ class VideoCertUploadRecord {
     required this.promptKey,
     required this.reviewStatus,
     required this.attemptNumber,
+    this.reviewNote,
   });
 
   final String id;
   final String promptKey;
   final String reviewStatus;
   final int attemptNumber;
+
+  /// The trainer's reason when the video was rejected (WP4.4).
+  final String? reviewNote;
 
   /// An upload row exists, so the video was submitted: anything not yet
   /// approved or rejected (`PENDING`, `IN_REVIEW`, …) is awaiting review —
