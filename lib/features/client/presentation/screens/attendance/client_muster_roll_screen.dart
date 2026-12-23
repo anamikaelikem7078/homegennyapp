@@ -367,18 +367,25 @@ class _DayCell extends StatelessWidget {
         color: empty ? AppColors.lightSurfaceVariant : color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            '$day $weekday',
-            style: GoogleFonts.plusJakartaSans(fontSize: 9.5, color: AppColors.lightTextSecondary),
-          ),
-          Text(
-            empty ? '–' : mark,
-            style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w800, color: color),
-          ),
-        ],
+      // The day and its mark scale down to fit the cell, so large text or a
+      // narrow phone no longer pushes the "P" out of the card ("BOTTOM
+      // OVERFLOWED BY 1.9 PIXELS").
+      padding: const EdgeInsets.all(2),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '$day $weekday',
+              style: GoogleFonts.plusJakartaSans(fontSize: 9.5, color: AppColors.lightTextSecondary),
+            ),
+            Text(
+              empty ? '–' : mark,
+              style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w800, color: color),
+            ),
+          ],
+        ),
       ),
     );
   }
