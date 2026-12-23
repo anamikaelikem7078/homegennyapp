@@ -4,7 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../common/presentation/providers/auth_provider.dart';
 import '../../../../design_system/widgets/layout/ds_role_layout.dart';
+import '../../../../core/network/network_info.dart';
+import '../../../../design_system/design_system.dart';
 import '../../data/services/location_sharing_service.dart';
+import '../../data/services/offline_checkin_queue.dart';
 import '../providers/staff_providers.dart';
 import '../screens/attendance/location_consent.dart';
 
@@ -70,6 +73,24 @@ class _StaffShellScreenState extends ConsumerState<StaffShellScreen> with Widget
     if (state == AppLifecycleState.resumed && _inBackground) {
       _inBackground = false;
       _refreshTab(widget.navigationShell.currentIndex);
+      _sendOfflineCheckIn();
+    }
+  }
+
+  /// WP4.6: a check-in saved with no signal goes out as soon as it can.
+  Future<void> _sendOfflineCheckIn() async {
+    final queue = ref.read(offlineCheckInQueueProvider);
+    if (queue.pending == null) return;
+    final r = await queue.send();
+    if (!mounted) return;
+    if (r == OfflineSendResult.sent) {
+      _refreshTab(0);
+      _refreshTab(2);
+      context.showDsSnackBar('Your saved check-in was sent. Your RM will review it.', type: DsSnackBarType.success);
+      if (hasLocationSharingConsent(ref)) ref.read(locationSharingServiceProvider).resumeIfCheckedIn();
+    } else if (r == OfflineSendResult.refused) {
+      final why = queue.takeRefusal();
+      context.showDsSnackBar('Your saved check-in could not be sent: ${why ?? 'please check in again.'}', type: DsSnackBarType.error);
     }
   }
 
@@ -95,6 +116,11 @@ class _StaffShellScreenState extends ConsumerState<StaffShellScreen> with Widget
     if (hasLocationSharingConsent(ref)) {
       ref.read(locationSharingServiceProvider).resumeIfCheckedIn();
     }
+    // WP4.6: send a saved offline check-in now, and again when the network returns.
+    Future.microtask(_sendOfflineCheckIn);
+    ref.listenManual(connectivityProvider, (prev, next) {
+      if (next.valueOrNull == true && prev?.valueOrNull != true) _sendOfflineCheckIn();
+    });
     // Never keep sharing after logout.
     ref.listenManual(authProvider, (_, next) {
       if (next.status == AuthStatus.unauthenticated) ref.read(locationSharingServiceProvider).stop();

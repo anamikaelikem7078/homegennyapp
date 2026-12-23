@@ -13,7 +13,10 @@ import '../../../../../design_system/design_system.dart';
 import '../../../../care/domain/care_models.dart';
 import '../../../../care/presentation/care_proof_capture.dart';
 import '../../../../care/presentation/care_providers.dart';
+import '../../../../../core/exceptions/failures.dart';
+import '../../../../../core/utils/date_formatter.dart';
 import '../../../data/services/location_sharing_service.dart';
+import '../../../data/services/offline_checkin_queue.dart';
 import '../../../domain/models/staff_models.dart';
 import '../../navigation/staff_routes.dart';
 import '../../providers/staff_providers.dart';
@@ -146,6 +149,8 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen> {
     }
 
     setState(() => _isSubmitting = true);
+    // WP4.6: the moment the staff member pressed check in, kept for an offline save.
+    final pressedAt = DateTime.now();
     // The selfie goes with the check-in (QA WP2.1). Without GPS, or away from
     // the house, the check-in still goes through but waits for the RM.
     final result = await ref.read(staffRepositoryProvider).checkIn(
@@ -201,6 +206,32 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen> {
       },
       onError: (failure) async {
         setState(() => _isSubmitting = false);
+        // WP4.6: no signal — keep the check-in on the phone and send it later.
+        if (failure is NetworkFailure) {
+          await ref.read(offlineCheckInQueueProvider).save(
+                recordedAt: pressedAt,
+                placementId: placements.length > 1 ? _placementId : (placements.length == 1 ? placements.single.placementId : null),
+                latitude: _position?.latitude,
+                longitude: _position?.longitude,
+                selfiePath: _selfie?.path,
+              );
+          if (!mounted) return;
+          await showDialog<void>(
+            context: context,
+            builder: (c) => AlertDialog(
+              icon: const Icon(Icons.cloud_off_rounded, color: AppColors.warning),
+              title: const Text('Saved on your phone'),
+              content: Text(
+                'There is no internet right now. Your check-in at ${DateFormatter.time(pressedAt.toIso8601String())} is saved '
+                'and will be sent by itself when the phone is back online. Your RM will review it.',
+              ),
+              actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+            ),
+          );
+          if (!mounted) return;
+          context.go(StaffRoutes.attendance);
+          return;
+        }
         // "You work at more than one house — choose …": the list may be
         // stale, so reload it and let the staff member pick.
         if (failure.message.contains('more than one house')) ref.invalidate(staffPlacementsTodayProvider);
