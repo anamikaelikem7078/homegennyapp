@@ -47,7 +47,9 @@ class _ClientRaiseComplaintScreenState extends ConsumerState<ClientRaiseComplain
       onSuccess: (_) {
         ref.invalidate(clientComplaintsProvider);
         context.showDsSnackBar(context.l10n.issueSubmittedSuccess, type: DsSnackBarType.success);
-        context.go(ClientRoutes.complaintHistory);
+        // WP4.5: replace this screen, so Back goes to where the family came from
+        // (go() wiped the history and Back closed the app).
+        context.pushReplacement(ClientRoutes.complaintHistory);
       },
       onError: (f) => context.showDsSnackBar(f.message, type: DsSnackBarType.error),
     );
@@ -223,7 +225,7 @@ class ClientComplaintHistoryScreen extends ConsumerWidget {
 
     return DsPage(
       title: l10n.complaintHistoryTitle,
-      onBack: () => context.pop(),
+      onBack: () => context.canPop() ? context.pop() : context.go(ClientRoutes.dashboard),
       onRefresh: () async => ref.invalidate(clientComplaintsProvider),
       bottom: DsGradientButton(
         label: l10n.newComplaintBtn,

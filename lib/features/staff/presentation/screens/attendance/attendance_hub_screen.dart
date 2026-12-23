@@ -43,7 +43,6 @@ class StaffAttendanceHubScreen extends ConsumerWidget {
       title: 'Attendance',
       subtitle: 'Track your daily presence',
       showBack: false,
-      extraBottomPadding: 90,
       onRefresh: () async {
         ref.invalidate(staffTodayAttendanceProvider);
         ref.invalidate(staffAttendanceHistoryProvider);

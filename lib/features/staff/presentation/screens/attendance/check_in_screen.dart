@@ -36,6 +36,7 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen> {
   String? _locationLabel;
   bool _resolvingAddress = false;
   String? _locationError;
+  LocationFix _locationFix = LocationFix.none;
 
   /// The house picked by the staff member (only asked with several houses).
   String? _placementId;
@@ -111,6 +112,7 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen> {
         _verifyingGps = false;
         _gpsVerified = false;
         _locationError = e.message;
+        _locationFix = e.fix;
       });
     }
   }
@@ -359,6 +361,7 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen> {
           resolvingAddress: _resolvingAddress,
           position: _position,
           error: _locationError,
+          fix: _locationFix,
           workSite: selected == null ? null : '${selected.clientName}, ${selected.address ?? ''}',
           onRetry: _verifyingGps ? null : _verifyLocation,
         ),
@@ -471,7 +474,11 @@ class _GpsStatusCard extends StatelessWidget {
     this.error,
     this.workSite,
     this.onRetry,
+    this.fix = LocationFix.none,
   });
+
+  /// When set, an "Open settings" button takes the staff member there.
+  final LocationFix fix;
 
   final bool verifying;
   final bool verified;
@@ -497,7 +504,6 @@ class _GpsStatusCard extends StatelessWidget {
             ? (AppColors.success, Icons.location_on_rounded, 'Location captured')
             : (AppColors.error, Icons.gps_off_rounded, 'Location not verified');
     final p = position;
-    final coords = p == null ? null : '${p.latitude.toStringAsFixed(5)}, ${p.longitude.toStringAsFixed(5)}';
     final accuracy = p == null || p.accuracy <= 0 ? null : p.accuracy.round();
     final imprecise = verified && accuracy != null && accuracy > _impreciseMeters;
 
@@ -511,7 +517,8 @@ class _GpsStatusCard extends StatelessWidget {
     } else if (resolvingAddress) {
       body = 'Finding the address…';
     } else {
-      body = coords ?? 'Your GPS location has been recorded';
+      // WP4.5: no raw GPS numbers on screen.
+      body = 'Your GPS location has been recorded';
     }
 
     final small = GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.lightTextSecondary);
@@ -572,11 +579,6 @@ class _GpsStatusCard extends StatelessWidget {
                         color: address != null ? AppColors.lightTextPrimary : AppColors.lightTextSecondary,
                       ),
                     ),
-                    if (verified && address != null && coords != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(coords, style: small),
-                      ),
                     if (accuracy != null && verified)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
@@ -608,13 +610,25 @@ class _GpsStatusCard extends StatelessWidget {
               ],
             ),
           ],
-          if (!verifying && onRetry != null)
+          if (!verifying && (onRetry != null || (!verified && fix != LocationFix.none)))
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: onRetry,
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: Text(verified ? 'Refresh' : 'Retry'),
+              child: Wrap(
+                spacing: 4,
+                children: [
+                  if (!verified && fix != LocationFix.none)
+                    TextButton.icon(
+                      onPressed: () => fix == LocationFix.appSettings ? Geolocator.openAppSettings() : Geolocator.openLocationSettings(),
+                      icon: const Icon(Icons.settings_rounded, size: 18),
+                      label: const Text('Open settings'),
+                    ),
+                  if (onRetry != null)
+                    TextButton.icon(
+                      onPressed: onRetry,
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: Text(verified ? 'Refresh' : 'Retry'),
+                    ),
+                ],
               ),
             ),
         ],

@@ -540,6 +540,7 @@ class _StaffChangePasswordScreenState extends ConsumerState<StaffChangePasswordS
   }
 
   Widget _eye(bool obscure, VoidCallback toggle) => IconButton(
+        tooltip: obscure ? 'Show password' : 'Hide password',
         icon: Icon(obscure ? Icons.visibility_off_rounded : Icons.visibility_rounded, color: AppColors.lightTextSecondary),
         onPressed: toggle,
       );

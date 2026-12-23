@@ -177,7 +177,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileCompletion => 'Profile Completion';
 
   @override
-  String get unlockPremiumFeatures => 'Unlock premium coordinator features';
+  String get unlockPremiumFeatures => 'Finish your profile to be placed sooner';
 
   @override
   String get managementModules => 'MANAGEMENT MODULES';
@@ -222,7 +222,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get helpSupport => 'Help & Support';
 
   @override
-  String get conciergeAssistance => 'Concierge assistance';
+  String get conciergeAssistance => 'Call or write to HomeGenny';
 
   @override
   String get systemSettings => 'System Settings';
@@ -352,7 +352,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get needAssistanceDesc =>
-      'Our concierge team is available 24/7 to help with any payment discrepancies or billing questions.';
+      'Questions about a bill? Contact HomeGenny support.';
 
   @override
   String get autoReceipt => 'Auto-Receipt';
@@ -582,11 +582,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileManagement => 'PROFILE MANAGEMENT';
 
   @override
-  String get refineIdentity => 'Refine your identity.';
+  String get refineIdentity => 'Your details';
 
   @override
   String get personalInfoDesc =>
-      'Your information is treated with the utmost discretion, reflecting our commitment to security and personal elegance.';
+      'Keep your name, phone and address up to date so your staff and RM can reach you.';
 
   @override
   String get fullName => 'FULL NAME';
@@ -605,7 +605,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyDesc =>
-      'Your credentials are encrypted with institutional-grade protocols.';
+      'Your details are stored securely and used only for your service.';
 
   @override
   String get address => 'Address';
@@ -633,7 +633,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get locateOnMap => 'Locate on map';
 
   @override
-  String get serviceSetup => 'Service: Interior Curated Setup';
+  String get serviceSetup => 'Service setup';
 
   @override
   String invoicePdfDesc(String invoiceNumber) {
@@ -895,7 +895,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get supportTeamDesc =>
-      'Our dedicated support team is ready to provide a seamless resolution for your concierge needs.';
+      'Tell us what went wrong and your RM will follow up.';
 
   @override
   String get describeIssue => 'DESCRIBE THE ISSUE';
@@ -928,8 +928,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get priorityHandling => 'Priority Handling';
 
   @override
-  String get priorityHandlingDesc =>
-      'Our elite team responds within 15 minutes for critical issues.';
+  String get priorityHandlingDesc => 'Urgent problems go to your RM first.';
 
   @override
   String get pleaseDescribeIssue => 'Please describe the issue';

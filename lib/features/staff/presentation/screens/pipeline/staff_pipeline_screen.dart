@@ -34,7 +34,6 @@ class StaffPipelineScreen extends ConsumerWidget {
       title: 'Pipeline',
       subtitle: 'Your onboarding journey',
       showBack: false,
-      extraBottomPadding: 90,
       onRefresh: () async => ref.invalidate(staffPipelineProvider),
       actions: [
         DsPageAction(

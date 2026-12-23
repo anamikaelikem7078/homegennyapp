@@ -114,9 +114,33 @@ abstract final class ExceptionHandler {
     return raw.map((e) => e.toString()).toList();
   }
 
+  /// WP4.5 (L23): server field paths in words — "medications[0].dose is
+  /// required" → "Medicine 1: dose is required".
+  static const _fieldWords = {
+    'medications': 'Medicine',
+    'vitals': 'Reading',
+    'activities': 'Activity',
+    'points': 'Location point',
+    'items': 'Item',
+    'meals': 'Meal',
+    'questions': 'Question',
+    'answers': 'Answer',
+  };
+
+  static String humanize(String message) {
+    var m = message.replaceAllMapped(RegExp(r'\b(?:[a-z_]+\.)*([a-z_]+)\[(\d+)\]\.?'), (x) {
+      final word = _fieldWords[x.group(1)!] ?? x.group(1)!.replaceAll('_', ' ');
+      return '${word[0].toUpperCase()}${word.substring(1)} ${int.parse(x.group(2)!) + 1}: ';
+    });
+    // "requirements.patient_age" / "care_needs.patient.age" → "patient age"
+    m = m.replaceAllMapped(RegExp(r'\b(?:requirements|care_needs|menu|patient|body)\.([a-z_.]+)'), (x) => x.group(1)!.replaceAll(RegExp(r'[._]'), ' '));
+    m = m.replaceAllMapped(RegExp(r'\b([a-z]+)_([a-z_]+)\b(?= (?:is|must|should|has|cannot|can\b))'), (x) => '${x.group(1)} ${x.group(2)!.replaceAll('_', ' ')}');
+    return m.replaceAll(RegExp(r': +:'), ':').replaceAll(RegExp(r'\s{2,}'), ' ').trim();
+  }
+
   static String? _extractMessage(dynamic data) {
     if (data == null) return null;
-    if (data is String) return data;
+    if (data is String) return humanize(data);
     if (data is List) {
       final parts = data.map(_extractMessage).whereType<String>().toList();
       return parts.isEmpty ? null : parts.join('\n');

@@ -4,10 +4,16 @@ import 'google_maps_service.dart';
 
 /// Raised when the device location can't be resolved (services disabled,
 /// permission denied/permanently denied, or the platform call failed).
+/// Which phone setting fixes a location problem (WP4.5: "Open settings").
+enum LocationFix { none, appSettings, locationSettings }
+
 class LocationServiceException implements Exception {
-  LocationServiceException(this.message);
+  LocationServiceException(this.message, {this.fix = LocationFix.none});
 
   final String message;
+
+  /// The settings screen to open, when only the phone's settings can fix it.
+  final LocationFix fix;
 
   @override
   String toString() => message;
@@ -30,6 +36,7 @@ class LocationService {
     if (!serviceEnabled) {
       throw LocationServiceException(
         'Location services are turned off. Please enable GPS to check in.',
+        fix: LocationFix.locationSettings,
       );
     }
 
@@ -45,7 +52,8 @@ class LocationService {
 
     if (permission == LocationPermission.deniedForever) {
       throw LocationServiceException(
-        'Location permission is permanently denied. Enable it from app settings.',
+        'Location is blocked for HomeGenny. Tap "Open settings" and allow location.',
+        fix: LocationFix.appSettings,
       );
     }
 

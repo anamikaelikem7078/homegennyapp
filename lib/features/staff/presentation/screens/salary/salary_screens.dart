@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../../core/utils/plural.dart';
 import '../../../../../core/utils/date_formatter.dart';
 import '../../../../../core/utils/currency_formatter.dart';
 import '../../../../../core/utils/share_document.dart';
@@ -514,7 +515,7 @@ class StaffPayslipScreen extends ConsumerWidget {
               lines: [
                 DsInfoLine(
                   Icons.account_balance_wallet_rounded,
-                  p.presentDays != null ? '${p.presentDays} days paid' : 'Gross salary',
+                  p.presentDays != null ? '${plural(p.presentDays!, 'day')} paid' : 'Gross salary',
                   p.grossAmount.replaceAll('₹', '₹ '),
                 ),
               ],
@@ -734,7 +735,7 @@ class _PayslipTile extends StatelessWidget {
                         ],
                       ),
                     ),
-                    DsPill(p.status, color: AppColors.success),
+                    DsPill(codeInWords(p.status), color: AppColors.success),
                     const SizedBox(width: 4),
                     const Icon(Icons.chevron_right_rounded, color: AppColors.primary),
                   ],

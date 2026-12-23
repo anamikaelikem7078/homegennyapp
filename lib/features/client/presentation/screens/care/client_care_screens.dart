@@ -691,13 +691,39 @@ class CareAddButton extends StatelessWidget {
 // ── Item editor sheets ──
 
 class _Sheet extends StatelessWidget {
-  const _Sheet({required this.title, required this.children, required this.onDone});
+  const _Sheet({required this.title, required this.children, required this.onDone, this.isDirty});
   final String title;
   final List<Widget> children;
   final VoidCallback onDone;
 
+  /// WP4.5: when something was typed, Back or a tap outside asks first.
+  final bool Function()? isDirty;
+
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => PopScope(
+        canPop: isDirty == null,
+        onPopInvokedWithResult: (didPop, _) async {
+          if (didPop) return;
+          if (!(isDirty?.call() ?? false)) {
+            Navigator.of(context).pop();
+            return;
+          }
+          final leave = await showDialog<bool>(
+            context: context,
+            builder: (c) => AlertDialog(
+              title: const Text('Discard what you typed?'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep editing')),
+                TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Discard')),
+              ],
+            ),
+          );
+          if (leave == true && context.mounted) Navigator.of(context).pop();
+        },
+        child: _body(context),
+      );
+
+  Widget _body(BuildContext context) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
         child: Container(
           constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
@@ -863,6 +889,8 @@ class _MedicineSheetState extends ConsumerState<CareMedicineSheet> {
   Widget build(BuildContext context) => _Sheet(
         title: widget.initial == null ? 'Add medicine' : 'Edit medicine',
         onDone: _done,
+        isDirty: () =>
+            _name.text != _m.name || _dose.text != _m.dose || _unit.text != (_m.unit ?? '') || _instructions.text != (_m.instructions ?? ''),
         children: [
           DsLabeledField(label: 'Medicine', controller: _name, icon: Icons.medication_rounded, hint: 'e.g. Metformin', textCapitalization: TextCapitalization.words),
           const SizedBox(height: 12),
@@ -1077,6 +1105,7 @@ class _VitalSheetState extends State<CareVitalSheet> {
     return _Sheet(
       title: widget.initial == null ? 'Add check' : 'Edit check',
       onDone: _done,
+      isDirty: () => [_min, _max, _sysMin, _sysMax, _diaMin, _diaMax].any((c) => c.text.trim().isNotEmpty),
       children: [
         Wrap(
           spacing: 8,
@@ -1155,6 +1184,7 @@ class _ActivitySheetState extends State<CareActivitySheet> {
   Widget build(BuildContext context) => _Sheet(
         title: widget.initial == null ? 'Add activity' : 'Edit activity',
         onDone: _done,
+        isDirty: () => _title.text != _a.title || _duration.text != (_a.durationMin?.toString() ?? ''),
         children: [
           _ChoiceRow(label: 'Type', values: CareEnums.activityTypes, selected: _a.type, onChanged: (v) => setState(() => _a.type = v ?? 'OTHER')),
           DsLabeledField(label: 'Title', controller: _title, icon: Icons.title_rounded, hint: 'e.g. Evening walk', optional: true, textCapitalization: TextCapitalization.sentences),

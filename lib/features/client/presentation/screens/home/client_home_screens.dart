@@ -142,7 +142,8 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> with Widget
                       const SizedBox(height: 16),
                       // No insurance exists yet (QA WP1.1).
                       if (context.features.insurance) const _CareShieldBanner(),
-                      const SizedBox(height: 110), // room for the floating nav bar
+                      // Room for the floating nav bar and the phone's own inset (WP4.5).
+                      SizedBox(height: MediaQuery.paddingOf(context).bottom + 28),
                     ].animate(interval: 60.ms).fadeIn(duration: 360.ms).slideY(begin: 0.08, end: 0, curve: Curves.easeOutCubic),
                   ),
                 ),
@@ -820,16 +821,15 @@ class _QuickActionsGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = <(IconData, String, Color, VoidCallback)>[
       (Icons.person_add_alt_1_rounded, 'Request staff', AppColors.primary, () => context.push(ClientRoutes.staffRequestNew)),
-      (Icons.event_note_rounded, 'Attendance', const Color(0xFF0D9488), () => context.push(ClientRoutes.attendanceHistory)),
-      (Icons.receipt_long_rounded, 'Invoices', const Color(0xFF7C3AED), () => context.go(ClientRoutes.payments)),
+      // WP4.5: Attendance has the month card below and Invoices the Pay tab,
+      // so neither is repeated here (L6, L8).
       if (context.features.payments)
         (Icons.history_rounded, 'Payments', const Color(0xFF2563EB), () => context.push(ClientRoutes.paymentHistory)),
       (Icons.swap_horiz_rounded, 'Replace', const Color(0xFFEA580C), () => context.push(ClientRoutes.replacementRequest)),
       (Icons.report_problem_rounded, 'Complaint', AppColors.error, () => context.push(ClientRoutes.complaintRaise)),
       if (hasCook) (Icons.tune_rounded, 'Food profile', const Color(0xFFD97706), () => context.push(ClientRoutes.foodProfile)),
       (Icons.assignment_ind_rounded, 'My requests', const Color(0xFF0891B2), () => context.push(ClientRoutes.staffRequests)),
-      if (!hasCook)
-        (Icons.notifications_rounded, 'Alerts', const Color(0xFF475569), () => context.push(ClientRoutes.notifications)),
+      (Icons.fact_check_rounded, 'Confirm days', const Color(0xFF0D9488), () => context.push(ClientRoutes.confirmDays)),
     ];
 
     return Container(

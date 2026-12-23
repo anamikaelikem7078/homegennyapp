@@ -741,7 +741,6 @@ class _ClientSettingsScreenState extends ConsumerState<ClientSettingsScreen> {
       subtitle: 'Privacy and your account',
       showBack: context.canPop(),
       onBack: () => context.pop(),
-      extraBottomPadding: 90,
       body: [
         // Hindi and dark theme stay off until they are complete (QA WP1.1, D14).
         // The old notification switches changed nothing and are gone.

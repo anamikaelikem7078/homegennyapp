@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../core/utils/plural.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -705,7 +706,7 @@ class ClientMealsScreen extends ConsumerWidget {
               icon: Icons.star_rounded,
               iconColor: const Color(0xFFF59E0B),
               title: v.rating.avg7d != null ? '${v.rating.avg7d} / 5 this week' : '${v.rating.avg30d} / 5 this month',
-              subtitle: '${v.rating.count7d} ratings in 7 days · ${v.rating.count30d} in 30 days',
+              subtitle: '${plural(v.rating.count7d, 'rating')} in 7 days · ${v.rating.count30d} in 30 days',
             ),
           if (v.items.isEmpty)
             const DsEmptyBlock(

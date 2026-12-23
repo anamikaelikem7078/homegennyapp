@@ -419,7 +419,7 @@ abstract class AppLocalizations {
   /// No description provided for @unlockPremiumFeatures.
   ///
   /// In en, this message translates to:
-  /// **'Unlock premium coordinator features'**
+  /// **'Finish your profile to be placed sooner'**
   String get unlockPremiumFeatures;
 
   /// No description provided for @managementModules.
@@ -509,7 +509,7 @@ abstract class AppLocalizations {
   /// No description provided for @conciergeAssistance.
   ///
   /// In en, this message translates to:
-  /// **'Concierge assistance'**
+  /// **'Call or write to HomeGenny'**
   String get conciergeAssistance;
 
   /// No description provided for @systemSettings.
@@ -749,7 +749,7 @@ abstract class AppLocalizations {
   /// No description provided for @needAssistanceDesc.
   ///
   /// In en, this message translates to:
-  /// **'Our concierge team is available 24/7 to help with any payment discrepancies or billing questions.'**
+  /// **'Questions about a bill? Contact HomeGenny support.'**
   String get needAssistanceDesc;
 
   /// No description provided for @autoReceipt.
@@ -1175,13 +1175,13 @@ abstract class AppLocalizations {
   /// No description provided for @refineIdentity.
   ///
   /// In en, this message translates to:
-  /// **'Refine your identity.'**
+  /// **'Your details'**
   String get refineIdentity;
 
   /// No description provided for @personalInfoDesc.
   ///
   /// In en, this message translates to:
-  /// **'Your information is treated with the utmost discretion, reflecting our commitment to security and personal elegance.'**
+  /// **'Keep your name, phone and address up to date so your staff and RM can reach you.'**
   String get personalInfoDesc;
 
   /// No description provided for @fullName.
@@ -1217,7 +1217,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyDesc.
   ///
   /// In en, this message translates to:
-  /// **'Your credentials are encrypted with institutional-grade protocols.'**
+  /// **'Your details are stored securely and used only for your service.'**
   String get privacyDesc;
 
   /// No description provided for @address.
@@ -1271,7 +1271,7 @@ abstract class AppLocalizations {
   /// No description provided for @serviceSetup.
   ///
   /// In en, this message translates to:
-  /// **'Service: Interior Curated Setup'**
+  /// **'Service setup'**
   String get serviceSetup;
 
   /// No description provided for @invoicePdfDesc.
@@ -1781,7 +1781,7 @@ abstract class AppLocalizations {
   /// No description provided for @supportTeamDesc.
   ///
   /// In en, this message translates to:
-  /// **'Our dedicated support team is ready to provide a seamless resolution for your concierge needs.'**
+  /// **'Tell us what went wrong and your RM will follow up.'**
   String get supportTeamDesc;
 
   /// No description provided for @describeIssue.
@@ -1847,7 +1847,7 @@ abstract class AppLocalizations {
   /// No description provided for @priorityHandlingDesc.
   ///
   /// In en, this message translates to:
-  /// **'Our elite team responds within 15 minutes for critical issues.'**
+  /// **'Urgent problems go to your RM first.'**
   String get priorityHandlingDesc;
 
   /// No description provided for @pleaseDescribeIssue.

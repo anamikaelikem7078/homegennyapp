@@ -114,6 +114,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
             hintText: 'Create a strong password',
             prefixIcon: const Icon(Icons.lock_outline_rounded),
             suffixIcon: IconButton(
+              tooltip: _obscurePassword ? 'Show password' : 'Hide password',
               icon: Icon(
                 _obscurePassword
                     ? Icons.visibility_off_rounded

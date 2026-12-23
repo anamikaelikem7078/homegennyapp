@@ -854,7 +854,7 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
       ];
 
   List<Widget> _visitMenuFields() => [
-        DsSection('${_pretty(_mealForVisit)} menu', trailing: DsPill('${_visitDishes.length} dishes')),
+        DsSection('${_pretty(_mealForVisit)} menu', trailing: DsPill(plural(_visitDishes.length, 'dish', 'dishes'))),
         _chips<String>(
           values: _meals,
           isSelected: (v) => _mealForVisit == v,

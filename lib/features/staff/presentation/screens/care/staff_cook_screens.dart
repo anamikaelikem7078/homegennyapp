@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../core/utils/plural.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -616,7 +617,7 @@ class StaffCookRatingsScreen extends ConsumerWidget {
               icon: Icons.star_rounded,
               iconColor: const Color(0xFFF59E0B),
               title: v.rating.avg7d != null ? '${v.rating.avg7d} / 5 this week' : 'No ratings this week',
-              subtitle: v.rating.avg30d != null ? '${v.rating.avg30d} / 5 over 30 days (${v.rating.count30d} ratings)' : 'Ratings show here when the family rates a meal',
+              subtitle: v.rating.avg30d != null ? '${v.rating.avg30d} / 5 over 30 days (${plural(v.rating.count30d, 'rating')})' : 'Ratings show here when the family rates a meal',
             ),
             for (final m in rated)
               Container(

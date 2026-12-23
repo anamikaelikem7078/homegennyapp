@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../core/utils/plural.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -93,7 +94,8 @@ class StaffHomeScreen extends ConsumerWidget {
                             _RmCard(name: data.assignedRmName, phone: data.assignedRmPhone),
                           const DsSection('Quick actions'),
                           const _QuickActionsGrid(),
-                          const SizedBox(height: 100),
+                          // Room for the floating nav bar and the phone's own inset (WP4.5).
+                          SizedBox(height: MediaQuery.paddingOf(context).bottom + 28),
                         ]
                             .animate(interval: 60.ms)
                             .fadeIn(duration: 360.ms)
@@ -247,7 +249,7 @@ class _TodayShiftCard extends ConsumerWidget {
         : checkedOut
             ? 'Checked out at ${DateFormatter.time(today!.checkOut)}'
             : placements.placements.length > 1
-                ? '${placements.placements.length} houses today'
+                ? '${plural(placements.placements.length, 'house')} today'
                 : null;
 
     return Container(
@@ -326,7 +328,7 @@ class _StatsRow extends ConsumerWidget {
           child: _StatTile(
             label: 'ATTENDANCE',
             percent: attendancePct,
-            caption: records.isEmpty ? 'No days yet' : '$worked/${records.length} days',
+            caption: records.isEmpty ? 'No days yet' : '$worked/${plural(records.length, 'day')}',
             onTap: () => context.go(StaffRoutes.attendance),
           ),
         ),
@@ -401,18 +403,27 @@ class _StatTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      label,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
-                        color: AppColors.lightTextSecondary,
+                    // WP4.5 (L16): shrink instead of breaking the word ("ATTENDANC / E").
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1,
+                          color: AppColors.lightTextSecondary,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       caption,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -576,6 +587,7 @@ class _RmCard extends StatelessWidget {
           ),
           if (context.features.chat)
             _RoundAction(
+              label: 'Message $name',
               icon: Icons.chat_bubble_outline_rounded,
               onTap: () => context.push(
                 Uri(
@@ -587,6 +599,7 @@ class _RmCard extends StatelessWidget {
           if (phone.trim().isNotEmpty) ...[
             const SizedBox(width: 8),
             _RoundAction(
+              label: 'Call $name',
               icon: Icons.call_rounded,
               onTap: () => CommunicationHelper.makePhoneCall(context, phone, recipientName: name),
             ),
@@ -598,12 +611,23 @@ class _RmCard extends StatelessWidget {
 }
 
 class _RoundAction extends StatelessWidget {
-  const _RoundAction({required this.icon, required this.onTap});
+  const _RoundAction({required this.icon, required this.onTap, required this.label});
   final IconData icon;
   final VoidCallback onTap;
 
+  /// Read out by the screen reader (WP4.5: these icons had no name).
+  final String label;
+
   @override
   Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: Tooltip(message: label, child: _body()),
+    );
+  }
+
+  Widget _body() {
     return Material(
       color: AppColors.primary.withValues(alpha: 0.08),
       shape: const CircleBorder(),
@@ -622,13 +646,15 @@ class _RoundAction extends StatelessWidget {
 class _QuickActionsGrid extends StatelessWidget {
   const _QuickActionsGrid();
 
+  // WP4.5: one way to each place. Attendance is a tab and Training a card
+  // above, so they are not repeated here; the agreement comes to Home (L12).
   static const _actions = [
-    (Icons.fingerprint_rounded, 'Attendance', StaffRoutes.attendance),
     (Icons.payments_rounded, 'Salary', StaffRoutes.salary),
     (Icons.folder_rounded, 'Documents', StaffRoutes.documents),
     (Icons.location_on_rounded, 'Deployment', StaffRoutes.deployment),
-    (Icons.school_rounded, 'Training', StaffRoutes.training),
+    (Icons.draw_rounded, 'Agreement', StaffRoutes.agreement),
     (Icons.support_agent_rounded, 'Help', StaffRoutes.help),
+    (Icons.notifications_rounded, 'Alerts', StaffRoutes.notifications),
   ];
 
   @override
@@ -771,7 +797,7 @@ class StaffTodaysTasksScreen extends ConsumerWidget {
                   const SizedBox(width: 16),
                   Expanded(
                     child: Text(
-                      list.isEmpty || done == list.length ? 'All caught up for today!' : '${list.length - done} tasks left today',
+                      list.isEmpty || done == list.length ? 'All caught up for today!' : '${plural(list.length - done, 'task')} left today',
                       style: GoogleFonts.plusJakartaSans(fontSize: 19, fontWeight: FontWeight.w800, color: Colors.white),
                     ),
                   ),

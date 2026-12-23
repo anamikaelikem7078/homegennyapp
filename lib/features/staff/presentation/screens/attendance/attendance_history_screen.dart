@@ -185,7 +185,8 @@ class StaffAttendanceTile extends StatelessWidget {
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              record.location!,
+                              // WP4.5: never the raw "lat,lng" numbers.
+                              record.house != null ? 'Location recorded at ${record.house}' : 'Location recorded',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.lightTextSecondary),

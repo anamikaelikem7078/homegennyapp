@@ -144,7 +144,9 @@ class DsPage extends StatelessWidget {
             gutter,
             4,
             gutter,
-            ((bottom == null && bottomNavigationBar == null) ? 40 : 24) + extraBottomPadding,
+            // WP4.5: plus the phone's own bottom inset, which inside a tab
+            // includes the floating nav bar, so the last item is never under it.
+            ((bottom == null && bottomNavigationBar == null) ? 40 + MediaQuery.paddingOf(context).bottom : 24) + extraBottomPadding,
           ),
           sliver: SliverList.list(children: children),
         ),

@@ -1,4 +1,5 @@
 
+import '../../../../../core/utils/plural.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -297,7 +298,7 @@ class _QuizCard extends StatelessWidget {
           Icons.event_repeat_rounded,
         ),
       TrainingQuizState.available => (
-          '${quiz.questionCount} questions · ${quiz.totalPoints} marks · Pass ${quiz.passMarks}$note',
+          '${plural(quiz.questionCount, 'question')} · ${plural(quiz.totalPoints, 'mark')} · Pass ${quiz.passMarks}$note',
           'Start',
           () => context.push(StaffRoutes.trainingQuiz(quiz.id)),
           AppColors.primary,

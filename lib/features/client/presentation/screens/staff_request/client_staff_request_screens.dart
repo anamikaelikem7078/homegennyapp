@@ -8,6 +8,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
 import '../../../../../core/presentation/widgets/location_address_widget.dart';
 import '../../../../../core/series/series_catalog.dart';
 import '../../../../../core/utils/communication_helper.dart';
+import '../../../../../core/utils/plural.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../../../care/domain/care_models.dart';
 import '../../../../care/presentation/care_widgets.dart';

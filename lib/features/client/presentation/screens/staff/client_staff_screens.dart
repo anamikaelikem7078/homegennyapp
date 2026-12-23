@@ -206,7 +206,6 @@ class ClientStaffTabScreen extends ConsumerWidget {
       title: 'Your staff',
       subtitle: l10n.professionalProfile,
       showBack: false,
-      extraBottomPadding: 90,
       onRefresh: () async {
         ref.invalidate(clientAssignedStaffProvider);
         ref.invalidate(clientAttendanceHistoryProvider);
@@ -440,7 +439,17 @@ class ClientStaffProfileScreen extends ConsumerWidget {
                 label: 'Verification',
                 icon: Icons.verified_user_rounded,
               ),
-              DsGlassStat(value: s.pvStatus, label: 'Police check', icon: Icons.security_rounded),
+              DsGlassStat(
+                value: switch (s.pvStatus.toUpperCase()) {
+                  'CLEAR' => 'Clear',
+                  'IN_PROGRESS' || 'SUBMITTED' => 'In progress',
+                  'ADVERSE' => 'Not clear',
+                  'EXPIRED' => 'Expired',
+                  _ => 'Not started',
+                },
+                label: 'Police check',
+                icon: Icons.security_rounded,
+              ),
             ],
           ),
           const SizedBox(height: 14),

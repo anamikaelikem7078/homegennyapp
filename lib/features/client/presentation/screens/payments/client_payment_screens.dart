@@ -166,7 +166,6 @@ class _ClientPaymentsTabScreenState extends ConsumerState<ClientPaymentsTabScree
       title: context.l10n.financialCenter,
       subtitle: context.l10n.manageInvoicesDesc,
       showBack: false,
-      extraBottomPadding: 90,
       onRefresh: () async {
         ref.invalidate(clientInvoicesProvider);
         ref.invalidate(clientProfileProvider);
