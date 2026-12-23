@@ -563,7 +563,7 @@ abstract class AppLocalizations {
   /// No description provided for @manageInvoicesDesc.
   ///
   /// In en, this message translates to:
-  /// **'Manage your invoices, statements, and payment methods.'**
+  /// **'Your invoices and what is due.'**
   String get manageInvoicesDesc;
 
   /// No description provided for @pendingInvoice.

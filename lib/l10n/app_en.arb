@@ -94,7 +94,7 @@
   "languageUpdated": "Language updated",
   "saveChanges": "SAVE CHANGES",
   "financialCenter": "Financial Center",
-  "manageInvoicesDesc": "Manage your invoices, statements, and payment methods.",
+  "manageInvoicesDesc": "Your invoices and what is due.",
   "pendingInvoice": "PENDING INVOICE",
   "totalOutstanding": "Total Outstanding",
   "dueBy": "Due by {date}",

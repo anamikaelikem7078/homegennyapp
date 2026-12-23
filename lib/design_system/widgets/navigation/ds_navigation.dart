@@ -291,10 +291,14 @@ class _NavButton extends StatelessWidget {
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                 color: selected ? AppColors.primary : muted,
               ),
-              child: Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              // WP4.5 (L17): shrink to fit with large text, never "Attendan…".
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  softWrap: false,
+                ),
               ),
             ),
           ],

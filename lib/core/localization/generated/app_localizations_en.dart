@@ -250,8 +250,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get financialCenter => 'Financial Center';
 
   @override
-  String get manageInvoicesDesc =>
-      'Manage your invoices, statements, and payment methods.';
+  String get manageInvoicesDesc => 'Your invoices and what is due.';
 
   @override
   String get pendingInvoice => 'PENDING INVOICE';
