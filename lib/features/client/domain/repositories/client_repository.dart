@@ -3,6 +3,12 @@ import '../models/client_models.dart';
 import '../models/client_snapshot.dart';
 import '../models/staff_request_models.dart';
 
+/// Shown instead of paying when the build has no in-app payment (live
+/// builds, until a payment gateway is wired in).
+const kPaymentUnavailableMessage = 'Online payment is not available in the app yet. '
+    'Please pay by bank transfer or ask your Relationship Manager — '
+    'the invoice is marked paid once the payment is received.';
+
 /// Client module repository contract.
 abstract interface class ClientRepository {
   Future<Result<ClientDashboardData>> getDashboard();

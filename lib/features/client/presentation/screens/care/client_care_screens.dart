@@ -421,18 +421,18 @@ class _CarePlanEditorState extends ConsumerState<_CarePlanEditor> {
   }
 
   Future<void> _editActivity([CareActivity? existing]) async {
-    final edited = await showModalBottomSheet<CareActivity>(
+    final edited = await showModalBottomSheet<List<CareActivity>>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => CareActivitySheet(initial: existing),
     );
-    if (edited == null) return;
+    if (edited == null || edited.isEmpty) return;
     setState(() {
       if (existing == null) {
-        _plan.activities.add(edited);
+        _plan.activities.addAll(edited);
       } else {
-        _plan.activities[_plan.activities.indexOf(existing)] = edited;
+        _plan.activities[_plan.activities.indexOf(existing)] = edited.first;
       }
     });
   }
@@ -555,7 +555,7 @@ class _CarePlanEditorState extends ConsumerState<_CarePlanEditor> {
             onEdit: () => _editActivity(a),
             onRemove: () => setState(() => p.activities.remove(a)),
           ),
-        CareAddButton(label: 'Add activity', onTap: () => _editActivity()),
+        CareAddButton(label: 'Add activities', onTap: () => _editActivity()),
 
         const DsSection('Night checks'),
         _ChoiceRow(
@@ -1120,6 +1120,9 @@ class _VitalSheetState extends State<CareVitalSheet> {
   }
 }
 
+/// Adds activities or edits one. Adding: several types can be picked at
+/// once; they share the times and minutes, and Done returns one activity
+/// per type. Editing: one type. Always pops a list (one item when editing).
 class CareActivitySheet extends StatefulWidget {
   const CareActivitySheet({super.key, this.initial});
   final CareActivity? initial;
@@ -1133,6 +1136,11 @@ class _ActivitySheetState extends State<CareActivitySheet> {
   late final _title = TextEditingController(text: _a.title);
   late final _duration = TextEditingController(text: _a.durationMin?.toString());
 
+  bool get _adding => widget.initial == null;
+
+  /// Types picked while adding, in tap order.
+  final List<String> _types = [];
+
   @override
   void dispose() {
     _title.dispose();
@@ -1141,24 +1149,82 @@ class _ActivitySheetState extends State<CareActivitySheet> {
   }
 
   void _done() {
+    if (_adding && _types.isEmpty) {
+      context.showDsSnackBar('Please choose at least one activity.', type: DsSnackBarType.warning);
+      return;
+    }
     if (_a.times.isEmpty) {
       context.showDsSnackBar('Please add at least one time.', type: DsSnackBarType.warning);
       return;
     }
-    _a
-      ..title = _title.text.trim().isEmpty ? carePretty(_a.type) : _title.text.trim()
-      ..durationMin = num.tryParse(_duration.text.trim());
-    Navigator.of(context).pop(_a);
+    final minutes = num.tryParse(_duration.text.trim());
+    final title = _title.text.trim();
+    if (!_adding) {
+      _a
+        ..title = title.isEmpty ? carePretty(_a.type) : title
+        ..durationMin = minutes;
+      Navigator.of(context).pop([_a]);
+      return;
+    }
+    // The title only applies when a single type is picked.
+    Navigator.of(context).pop([
+      for (final t in _types)
+        CareActivity(
+          type: t,
+          title: _types.length == 1 && title.isNotEmpty ? title : carePretty(t),
+          times: [..._a.times],
+          durationMin: minutes,
+        ),
+    ]);
   }
+
+  Widget _multiTypeRow() => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Type · choose one or more',
+              style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.lightTextPrimary),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final v in CareEnums.activityTypes)
+                  DsChoiceChip(
+                    label: carePretty(v),
+                    icon: _types.contains(v) ? Icons.check_rounded : null,
+                    selected: _types.contains(v),
+                    onTap: () => setState(() => _types.contains(v) ? _types.remove(v) : _types.add(v)),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) => _Sheet(
-        title: widget.initial == null ? 'Add activity' : 'Edit activity',
+        title: _adding ? 'Add activities' : 'Edit activity',
         onDone: _done,
         children: [
-          _ChoiceRow(label: 'Type', values: CareEnums.activityTypes, selected: _a.type, onChanged: (v) => setState(() => _a.type = v ?? 'OTHER')),
-          DsLabeledField(label: 'Title', controller: _title, icon: Icons.title_rounded, hint: 'e.g. Evening walk', optional: true, textCapitalization: TextCapitalization.sentences),
-          const SizedBox(height: 12),
+          if (_adding)
+            _multiTypeRow()
+          else
+            _ChoiceRow(label: 'Type', values: CareEnums.activityTypes, selected: _a.type, onChanged: (v) => setState(() => _a.type = v ?? 'OTHER')),
+          // One title can't name several activities: each then takes its type's name.
+          if (!_adding || _types.length <= 1) ...[
+            DsLabeledField(label: 'Title', controller: _title, icon: Icons.title_rounded, hint: 'e.g. Evening walk', optional: true, textCapitalization: TextCapitalization.sentences),
+            const SizedBox(height: 12),
+          ] else ...[
+            Text(
+              'The same times and minutes apply to all ${_types.length} activities. You can edit each one after adding.',
+              style: GoogleFonts.plusJakartaSans(fontSize: 12.5, height: 1.4, color: AppColors.lightTextSecondary),
+            ),
+            const SizedBox(height: 12),
+          ],
           _TimesField(times: _a.times, onChanged: (v) => setState(() => _a.times = v)),
           const SizedBox(height: 12),
           DsLabeledField(

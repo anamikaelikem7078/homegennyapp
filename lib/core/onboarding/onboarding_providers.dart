@@ -76,19 +76,23 @@ String? profileWizardRoute(UserRole? role, [List<String> missing = const []]) {
   }
 }
 
-/// Where to land after login / on app start: the profile wizard while
-/// `next_step` is COMPLETE_PROFILE, else the role's home. Call once the
-/// tokens are saved. If `/me/onboarding` fails, the home opens — the
-/// server still refuses actions, which opens the wizard then.
+/// Where to land after login / on app start: the "I agree and continue"
+/// screen while `consent_required` is not empty (it then goes on to the
+/// rest), the profile wizard while `next_step` is COMPLETE_PROFILE, else
+/// the role's home. Call once the tokens are saved. If `/me/onboarding`
+/// fails, the home opens — the server still refuses actions, which opens
+/// the right screen then.
 Future<String> landingRouteAfterLogin(OnboardingRemoteDataSource source, UserRole role) async {
   if (AppConfig.useDummyApi || (role != UserRole.staff && role != UserRole.client)) {
     return role.dashboardRoute;
   }
   try {
     final status = await source.getOnboarding();
-    if (status.nextStep == OnboardingNextStep.completeProfile) {
-      return profileWizardRoute(role, status.missing) ?? role.dashboardRoute;
-    }
+    final next = status.nextStep == OnboardingNextStep.completeProfile
+        ? profileWizardRoute(role, status.missing) ?? role.dashboardRoute
+        : role.dashboardRoute;
+    if (status.consentRequired.isNotEmpty) return AppRoutes.consentThen(next);
+    return next;
   } catch (_) {}
   return role.dashboardRoute;
 }

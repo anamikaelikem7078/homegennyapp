@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
 
+import '../../../../../core/legal/legal_api.dart';
+import '../../../../../core/legal/legal_models.dart';
+import '../../../../../core/legal/legal_screens.dart' show LegalAgreeTick;
 import '../../../../../core/presentation/widgets/location_address_widget.dart';
 import '../../../../../core/series/series_catalog.dart';
 import '../../../../../core/utils/communication_helper.dart';

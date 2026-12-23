@@ -18,6 +18,8 @@ import '../../common/presentation/screens/chat_screen.dart';
 import '../../features/staff/presentation/navigation/staff_router.dart';
 import '../../features/rm/presentation/navigation/rm_router.dart';
 import '../../features/client/presentation/navigation/client_router.dart';
+import '../legal/legal_models.dart';
+import '../legal/legal_screens.dart';
 import '../presentation/screens/error_not_found_screen.dart';
 import 'app_routes.dart';
 import 'route_helpers.dart';
@@ -201,6 +203,20 @@ final routerProvider = Provider<GoRouter>((ref) {
             avatarUrl: avatarUrl,
           );
         },
+      ),
+      // "I agree and continue" — Terms + Privacy (client and staff).
+      slideRoute(
+        path: AppRoutes.consent,
+        name: 'consent',
+        builder: (context, state) => ConsentScreen(next: state.uri.queryParameters['next']),
+      ),
+      // One legal text: client-terms | staff-terms | privacy.
+      slideRoute(
+        path: '${AppRoutes.legalPrefix}/:slug',
+        name: 'legal',
+        builder: (context, state) => LegalDocumentScreen(
+          type: LegalDocType.fromSlug(state.pathParameters['slug'] ?? '') ?? LegalDocType.privacy,
+        ),
       ),
       ...staffRoutes,
       ...rmRoutes,

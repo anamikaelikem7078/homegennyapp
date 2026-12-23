@@ -9,14 +9,21 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../../core/config/app_config.dart';
 import '../../../../../core/extensions/context_extensions.dart';
 import '../../../../../core/utils/currency_formatter.dart';
 import '../../../../../core/utils/date_formatter.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../../domain/models/client_models.dart';
+import '../../../domain/repositories/client_repository.dart' show kPaymentUnavailableMessage;
 import '../../navigation/client_routes.dart';
 import '../../providers/client_providers.dart';
 import '../../widgets/client_scaffold.dart';
+
+/// Back, or to [fallback] when the screen was opened with `go` and has
+/// nothing under it (a bare `pop()` then throws and the button is dead).
+void _backOr(BuildContext context, String fallback) =>
+    context.canPop() ? context.pop() : context.go(fallback);
 
 /// Saves a downloaded invoice HTML document to a temp file and opens the
 /// share sheet — the invoice number names the file, the invoice's DB id is
@@ -386,7 +393,7 @@ class ClientInvoiceScreen extends ConsumerWidget {
     return DsPage(
       title: context.l10n.invoiceDetails,
       subtitle: inv == null ? null : 'For ${inv.periodLabel}',
-      onBack: () => context.pop(),
+      onBack: () => _backOr(context, ClientRoutes.payments),
       onRefresh: () async => ref.invalidate(clientInvoicesProvider),
       actions: [
         if (inv != null) ...[
@@ -564,7 +571,7 @@ class ClientPaymentHistoryScreen extends ConsumerWidget {
     return DsPage(
       title: context.l10n.paymentHistory,
       subtitle: context.l10n.financialArchive,
-      onBack: () => context.pop(),
+      onBack: () => _backOr(context, ClientRoutes.payments),
       onRefresh: () async => ref.invalidate(clientPaymentHistoryProvider),
       body: dsAsyncBody(
         history,
@@ -696,7 +703,7 @@ class _ClientDownloadInvoiceScreenState extends ConsumerState<ClientDownloadInvo
         await _saveAndShareInvoiceHtml(html, widget.invoiceId);
         if (!mounted) return;
         context.showDsSnackBar(context.l10n.statementDownloaded, type: DsSnackBarType.success);
-        context.pop();
+        _backOr(context, ClientRoutes.payments);
       case Error(failure: final f):
         context.showDsSnackBar(f.message, type: DsSnackBarType.error);
     }
@@ -706,7 +713,7 @@ class _ClientDownloadInvoiceScreenState extends ConsumerState<ClientDownloadInvo
   Widget build(BuildContext context) {
     return DsPage(
       title: 'Download invoice',
-      onBack: () => context.pop(),
+      onBack: () => _backOr(context, ClientRoutes.payments),
       bottom: DsGradientButton(
         label: context.l10n.download,
         icon: Icons.download_rounded,
@@ -765,9 +772,7 @@ class ClientPaymentStatusScreen extends ConsumerWidget {
 
     return DsPage(
       title: context.l10n.paymentStatus,
-      onBack: () {
-        if (context.canPop()) context.pop();
-      },
+      onBack: () => _backOr(context, ClientRoutes.payments),
       onRefresh: () async => ref.invalidate(clientInvoicesProvider),
       bottom: inv == null
           ? null
@@ -827,21 +832,12 @@ class ClientUpiPaymentScreen extends ConsumerStatefulWidget {
   ConsumerState<ClientUpiPaymentScreen> createState() => _ClientUpiPaymentScreenState();
 }
 
+// The UPI PIN is never asked for here: it may only be typed into the
+// payer's own UPI / bank app, never into a third-party app.
 class _ClientUpiPaymentScreenState extends ConsumerState<ClientUpiPaymentScreen> {
-  final _pinController = TextEditingController();
   bool _isLoading = false;
 
-  @override
-  void dispose() {
-    _pinController.dispose();
-    super.dispose();
-  }
-
   Future<void> _processPayment() async {
-    if (_pinController.text.length < 4) {
-      context.showDsSnackBar(context.l10n.enterValidUpiPin, type: DsSnackBarType.warning);
-      return;
-    }
     setState(() => _isLoading = true);
 
     final repo = ref.read(clientRepositoryProvider);
@@ -856,7 +852,7 @@ class _ClientUpiPaymentScreenState extends ConsumerState<ClientUpiPaymentScreen>
         ref.invalidate(clientInvoicesProvider);
         ref.invalidate(clientPaymentHistoryProvider);
         ref.invalidate(clientDashboardProvider);
-        context.pop();
+        _backOr(context, ClientRoutes.payments);
       },
       onError: (f) => context.showDsSnackBar(f.message, type: DsSnackBarType.error),
     );
@@ -864,15 +860,23 @@ class _ClientUpiPaymentScreenState extends ConsumerState<ClientUpiPaymentScreen>
 
   @override
   Widget build(BuildContext context) {
+    // Live builds have no payment gateway yet (see makeDemoPayment).
+    const canPayInApp = AppConfig.useDummyApi;
     return DsPage(
       title: context.l10n.upiPayment,
-      onBack: () => context.pop(),
-      bottom: DsGradientButton(
-        label: context.l10n.paySecurely,
-        icon: Icons.lock_rounded,
-        isLoading: _isLoading,
-        onPressed: _isLoading ? null : _processPayment,
-      ),
+      onBack: () => _backOr(context, ClientRoutes.payments),
+      bottom: canPayInApp
+          ? DsGradientButton(
+              label: context.l10n.paySecurely,
+              icon: Icons.lock_rounded,
+              isLoading: _isLoading,
+              onPressed: _isLoading ? null : _processPayment,
+            )
+          : DsOutlineButton(
+              label: 'Back to payments',
+              icon: Icons.arrow_back_rounded,
+              onPressed: () => _backOr(context, ClientRoutes.payments),
+            ),
       body: [
         _AmountHero(
           pill: 'UPI',
@@ -880,48 +884,19 @@ class _ClientUpiPaymentScreenState extends ConsumerState<ClientUpiPaymentScreen>
           amount: widget.amount,
           icon: Icons.account_balance_wallet_rounded,
         ),
-        DsSection(context.l10n.enterUpiPin),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: dsCardDecoration(),
-          child: Column(
-            children: [
-              TextField(
-                controller: _pinController,
-                obscureText: true,
-                keyboardType: TextInputType.number,
-                maxLength: 6,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 26,
-                  letterSpacing: 12,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.lightTextPrimary,
-                ),
-                decoration: const InputDecoration(counterText: '', hintText: '••••'),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.lock_rounded, size: 14, color: AppColors.iconAccent),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      'Your PIN is never stored',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.lightTextSecondary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+        const SizedBox(height: 14),
+        if (canPayInApp)
+          const DsNote(
+            tone: DsNoteTone.info,
+            title: 'Demo payment',
+            text: 'This marks the invoice as paid in demo mode. No money is moved.',
+          )
+        else
+          DsNote(
+            tone: DsNoteTone.warning,
+            title: 'Pay outside the app for now',
+            text: kPaymentUnavailableMessage,
           ),
-        ),
       ],
     );
   }

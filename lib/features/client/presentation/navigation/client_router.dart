@@ -5,6 +5,8 @@ import '../../../../core/router/route_helpers.dart';
 import '../../../../core/presentation/screens/app_settings_screens.dart';
 
 import '../../domain/models/attendance_approval_models.dart';
+import '../../domain/models/attendance_card_models.dart';
+import '../screens/attendance/client_attendance_approval_screen.dart';
 import '../screens/attendance/client_attendance_screens.dart';
 import '../screens/attendance/client_confirm_days_screen.dart';
 import '../screens/attendance/client_muster_roll_screen.dart';
@@ -14,6 +16,7 @@ import '../screens/care/client_care_screens.dart';
 import '../screens/care/client_cook_screens.dart';
 import '../screens/care/client_instruction_screens.dart';
 import '../screens/complaint/client_complaint_screens.dart';
+import '../screens/help/client_help_screen.dart';
 import '../screens/home/client_home_screens.dart';
 import '../screens/notifications/client_notifications_screens.dart';
 import '../screens/payments/client_payment_screens.dart';
@@ -185,6 +188,17 @@ List<RouteBase> get clientRoutes => [
         path: ClientRoutes.musterRoll,
         builder: (_, __) => const ClientMusterRollScreen(),
       ),
+      GoRoute(
+        path: ClientRoutes.attendanceApproval,
+        builder: (_, state) {
+          final q = state.uri.queryParameters;
+          final month = q['period']?.toLowerCase() == 'month';
+          return ClientAttendanceApprovalScreen(
+            initialType: month ? CardPeriodType.month : CardPeriodType.week,
+            initialAnchor: month ? q['month'] : q['from'],
+          );
+        },
+      ),
 
       // Payments
       GoRoute(
@@ -335,5 +349,9 @@ List<RouteBase> get clientRoutes => [
       GoRoute(
         path: ClientRoutes.paymentDetails,
         builder: (_, __) => const ClientPaymentDetailsScreen(),
+      ),
+      GoRoute(
+        path: ClientRoutes.help,
+        builder: (_, __) => const ClientHelpScreen(),
       ),
     ];

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -22,7 +21,6 @@ class ClientRaiseComplaintScreen extends ConsumerStatefulWidget {
 class _ClientRaiseComplaintScreenState extends ConsumerState<ClientRaiseComplaintScreen> {
   final _description = TextEditingController();
   bool _loading = false;
-  String _urgency = 'STANDARD';
 
   @override
   void dispose() {
@@ -37,7 +35,7 @@ class _ClientRaiseComplaintScreenState extends ConsumerState<ClientRaiseComplain
     }
     setState(() => _loading = true);
     final result = await ref.read(clientRepositoryProvider).raiseComplaint(
-          subject: 'Support Request - $_urgency',
+          subject: 'Support Request',
           description: _description.text,
         );
     if (!mounted) return;
@@ -46,7 +44,9 @@ class _ClientRaiseComplaintScreenState extends ConsumerState<ClientRaiseComplain
       onSuccess: (_) {
         ref.invalidate(clientComplaintsProvider);
         context.showDsSnackBar(context.l10n.issueSubmittedSuccess, type: DsSnackBarType.success);
-        context.go(ClientRoutes.complaintHistory);
+        // Replace the form so back from the history goes where the client
+        // came from (`go` emptied the stack and left back with nothing).
+        context.pushReplacement(ClientRoutes.complaintHistory);
       },
       onError: (f) => context.showDsSnackBar(f.message, type: DsSnackBarType.error),
     );
@@ -55,17 +55,10 @@ class _ClientRaiseComplaintScreenState extends ConsumerState<ClientRaiseComplain
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final levels = [
-      ('LOW', l10n.urgencyLow, Icons.south_rounded, AppColors.success),
-      ('STANDARD', l10n.urgencyStandard, Icons.remove_rounded, AppColors.primary),
-      ('CRITICAL', l10n.urgencyCritical, Icons.priority_high_rounded, AppColors.error),
-    ];
 
     return DsPage(
       title: 'Report an issue',
-      onBack: () {
-        if (context.canPop()) context.pop();
-      },
+      onBack: () => context.canPop() ? context.pop() : context.go(ClientRoutes.dashboard),
       actions: [
         DsPageAction(
           icon: Icons.history_rounded,
@@ -125,88 +118,7 @@ class _ClientRaiseComplaintScreenState extends ConsumerState<ClientRaiseComplain
           minLines: 4,
           textCapitalization: TextCapitalization.sentences,
         ),
-        DsSection(l10n.urgencyLevel),
-        Row(
-          children: [
-            for (var i = 0; i < levels.length; i++) ...[
-              if (i > 0) const SizedBox(width: 10),
-              Expanded(
-                child: _UrgencyCard(
-                  label: levels[i].$2,
-                  icon: levels[i].$3,
-                  color: levels[i].$4,
-                  selected: _urgency == levels[i].$1,
-                  onTap: () => setState(() => _urgency = levels[i].$1),
-                ),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 18),
-        DsNote(title: l10n.priorityHandling, text: l10n.priorityHandlingDesc),
       ],
-    );
-  }
-}
-
-class _UrgencyCard extends StatelessWidget {
-  const _UrgencyCard({
-    required this.label,
-    required this.icon,
-    required this.color,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: 250.ms,
-        curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-        decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.08) : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: selected ? color : AppColors.lightBorder, width: selected ? 1.8 : 1),
-          boxShadow: selected
-              ? [BoxShadow(color: color.withValues(alpha: 0.2), blurRadius: 14, offset: const Offset(0, 6))]
-              : dsCardShadow,
-        ),
-        child: Column(
-          children: [
-            AnimatedContainer(
-              duration: 250.ms,
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: selected ? color : color.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 20, color: selected ? Colors.white : color),
-            ),
-            const SizedBox(height: 8),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: selected ? color : AppColors.lightTextPrimary,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -222,7 +134,7 @@ class ClientComplaintHistoryScreen extends ConsumerWidget {
 
     return DsPage(
       title: l10n.complaintHistoryTitle,
-      onBack: () => context.pop(),
+      onBack: () => context.canPop() ? context.pop() : context.go(ClientRoutes.dashboard),
       onRefresh: () async => ref.invalidate(clientComplaintsProvider),
       bottom: DsGradientButton(
         label: l10n.newComplaintBtn,

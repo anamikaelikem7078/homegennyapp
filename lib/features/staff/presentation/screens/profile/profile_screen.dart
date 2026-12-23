@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 
 import '../../../../../common/presentation/providers/auth_provider.dart';
 import '../../../../../core/extensions/context_extensions.dart';
+import '../../../../../core/legal/legal_models.dart';
+import '../../../../../core/legal/legal_screens.dart' show openLegalDocument;
 import '../../../../../core/router/app_routes.dart';
 import '../../../../../design_system/design_system.dart';
 import '../../../domain/models/staff_models.dart';
@@ -169,6 +171,16 @@ class StaffProfileScreen extends ConsumerWidget {
                     icon: Icons.settings_rounded,
                     title: l10n.systemSettings,
                     onTap: () => context.push(StaffRoutes.settings),
+                  ),
+                  DsProfileMenuItem(
+                    icon: Icons.gavel_rounded,
+                    title: 'Terms & Conditions',
+                    onTap: () => openLegalDocument(context, LegalDocType.staffTerms),
+                  ),
+                  DsProfileMenuItem(
+                    icon: Icons.privacy_tip_rounded,
+                    title: 'Privacy Policy',
+                    onTap: () => openLegalDocument(context, LegalDocType.privacy),
                   ),
                 ],
               ),

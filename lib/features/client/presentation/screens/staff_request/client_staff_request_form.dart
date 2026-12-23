@@ -39,6 +39,10 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
   int _step = 0;
   bool _submitting = false;
 
+  // Step 5 — "I agree to the Terms & Conditions" (required). The version
+  // sent is the one loaded from `GET /legal/client-terms`.
+  bool _termsAgreed = false;
+
   // Step 1
   String? _visitType;
   String? _series;
@@ -181,16 +185,16 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
   }
 
   Future<void> _editActivity([CareActivity? existing]) async {
-    final edited = await showModalBottomSheet<CareActivity>(
+    final edited = await showModalBottomSheet<List<CareActivity>>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => CareActivitySheet(initial: existing),
     );
-    if (edited == null) return;
+    if (edited == null || edited.isEmpty) return;
     setState(() {
       final list = _careNeeds.activities;
-      existing == null ? list.add(edited) : list[list.indexOf(existing)] = edited;
+      existing == null ? list.addAll(edited) : list[list.indexOf(existing)] = edited.first;
     });
   }
 
@@ -225,6 +229,8 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
         }
       case 3:
         if (_address.text.trim().length < 5) return 'Please enter the address where the staff will work.';
+      case 4:
+        if (!_termsAgreed) return 'Please tick that you agree to the Terms & Conditions.';
     }
     return null;
   }
@@ -349,11 +355,22 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
       'requirements': requirements,
       'menu': ?menu,
       'care_needs': ?careNeeds,
+      'terms_version': ?_termsVersion,
     };
   }
 
+  /// The client Terms version on screen, from `GET /legal/client-terms`.
+  int? get _termsVersion => ref.read(legalDocumentProvider(LegalDocType.clientTerms)).valueOrNull?.version;
+
   Future<void> _submit() async {
     setState(() => _submitting = true);
+    // Make sure the version ticked is known before sending it.
+    if (_termsVersion == null) {
+      try {
+        await ref.read(legalDocumentProvider(LegalDocType.clientTerms).future);
+      } catch (_) {}
+      if (!mounted) return;
+    }
     final result = await ref.read(clientRepositoryProvider).createStaffRequest(_body());
     if (!mounted) return;
     setState(() => _submitting = false);
@@ -363,7 +380,17 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
         context.showDsSnackBar('Request ${request.requestNo} sent', type: DsSnackBarType.success);
         context.pushReplacement(ClientRoutes.staffRequestDetail(request.id));
       },
-      onError: (f) => context.showDsSnackBar(f.message, type: DsSnackBarType.error),
+      onError: (f) {
+        if (f.errorCode == 'TERMS_NOT_ACCEPTED') {
+          // Missing or old version: show the tick again with the current text.
+          setState(() => _termsAgreed = false);
+          ref.invalidate(legalDocumentProvider(LegalDocType.clientTerms));
+          context.showDsSnackBar('Our Terms & Conditions have been updated. Please read and tick again.',
+              type: DsSnackBarType.warning);
+          return;
+        }
+        context.showDsSnackBar(f.message, type: DsSnackBarType.error);
+      },
     );
   }
 
@@ -395,6 +422,9 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
 
   @override
   Widget build(BuildContext context) {
+    // Loaded when the screen opens, kept while it is open: its version is
+    // the `terms_version` sent with the request.
+    ref.watch(legalDocumentProvider(LegalDocType.clientTerms));
     final last = _step == _steps.length - 1;
     return PopScope(
       canPop: _step == 0,
@@ -659,7 +689,7 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
             onEdit: () => _editActivity(a),
             onRemove: () => setState(() => _careNeeds.activities.remove(a)),
           ),
-        CareAddButton(label: 'Add activity', onTap: () => _editActivity()),
+        CareAddButton(label: 'Add activities', onTap: () => _editActivity()),
         _gap(),
         DsLabeledField(label: 'Diet', controller: _dietNotes, icon: Icons.restaurant_rounded, hint: 'e.g. Low salt', optional: true, maxLines: 3, textCapitalization: TextCapitalization.sentences),
         _gap(),
@@ -927,6 +957,15 @@ class _ClientStaffRequestFormScreenState extends ConsumerState<ClientStaffReques
       ],
       const SizedBox(height: 12),
       const DsNote(text: 'Your relationship manager will shortlist staff for you to choose from.'),
+      const SizedBox(height: 14),
+      LegalAgreeTick(
+        value: _termsAgreed,
+        onChanged: (v) => setState(() => _termsAgreed = v),
+        parts: const [
+          ('I agree to the ', null),
+          ('Terms & Conditions', LegalDocType.clientTerms),
+        ],
+      ),
     ];
   }
 }

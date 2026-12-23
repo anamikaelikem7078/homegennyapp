@@ -1,3 +1,5 @@
+import '../legal/legal_models.dart';
+
 /// What `GET /me/onboarding` tells the app to show next.
 enum OnboardingNextStep {
   completeProfile('COMPLETE_PROFILE'),
@@ -37,6 +39,7 @@ class OnboardingStatus {
     required this.nextStep,
     this.pipelineStage,
     this.rm,
+    this.consentRequired = const [],
   });
 
   /// Used when there is nothing to gate (dummy mode, no session).
@@ -59,6 +62,7 @@ class OnboardingStatus {
           : OnboardingNextStep.fromString(json['next_step'] as String?),
       pipelineStage: json['pipeline_stage'] as String?,
       rm: OnboardingRm.fromJson(json['rm']),
+      consentRequired: ConsentItem.listFrom(json['consent_required']),
     );
   }
 
@@ -68,6 +72,10 @@ class OnboardingStatus {
   final OnboardingNextStep nextStep;
   final String? pipelineStage;
   final OnboardingRm? rm;
+
+  /// Terms / Privacy versions still to agree to; empty when nothing is
+  /// pending. Non-empty → the "I agree and continue" screen comes first.
+  final List<ConsentItem> consentRequired;
 
   bool get isLocked => !profileComplete;
 }

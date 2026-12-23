@@ -114,6 +114,16 @@ abstract final class ExceptionHandler {
     return raw.map((e) => e.toString()).toList();
   }
 
+  /// Any extra field of an error body, e.g. `consent_required` or
+  /// `current_version`: looked up in `message` (Nest's wrapper) first, then
+  /// at the top level.
+  static Object? extractField(dynamic data, String key) {
+    if (data is! Map) return null;
+    final inner = data['message'];
+    if (inner is Map && inner.containsKey(key)) return inner[key];
+    return data[key];
+  }
+
   static String? _extractMessage(dynamic data) {
     if (data == null) return null;
     if (data is String) return data;

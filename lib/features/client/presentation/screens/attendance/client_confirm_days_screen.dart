@@ -86,7 +86,7 @@ class _ClientConfirmDaysScreenState extends ConsumerState<ClientConfirmDaysScree
   }
 
   Future<void> _dispute(ApprovalDay day) async {
-    final input = await _askDispute(context, day);
+    final input = await askAttendanceDispute(context, date: day.date, staffName: day.staffName);
     if (input == null || !mounted) return;
     setState(() => _busy.add(day.id));
     final result = await ref
@@ -326,7 +326,11 @@ class _DayCard extends StatelessWidget {
 
 /// Asks why a day is wrong: a reason (5+ characters) and, optionally, what
 /// really happened.
-Future<({String reason, String? actual})?> _askDispute(BuildContext context, ApprovalDay day) {
+Future<({String reason, String? actual})?> askAttendanceDispute(
+  BuildContext context, {
+  required String date,
+  required String staffName,
+}) {
   final controller = TextEditingController();
   String? actual;
   return showModalBottomSheet<({String reason, String? actual})>(
@@ -351,7 +355,7 @@ Future<({String reason, String? actual})?> _askDispute(BuildContext context, App
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'What is wrong with ${DateFormatter.day(day.date)}?',
+                    'What is wrong with ${DateFormatter.day(date)}?',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
@@ -360,7 +364,7 @@ Future<({String reason, String? actual})?> _askDispute(BuildContext context, App
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${day.staffName}. Your RM will check and get back to you.',
+                    '$staffName. Your RM will check and get back to you.',
                     style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppColors.lightTextSecondary),
                   ),
                   const SizedBox(height: 14),

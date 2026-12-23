@@ -1,4 +1,5 @@
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/utils/date_formatter.dart';
 import '../../domain/models/staff_models.dart';
 
 /// Staff module DTOs with JSON serialization and domain mapping.
@@ -127,16 +128,48 @@ abstract final class StaffDtoCodec {
   static Map<String, dynamic> encodeDocument(StaffDocument d) => {
         'id': d.id, 'name': d.name, 'type': d.type, 'uploaded_at': d.uploadedAt,
         'status': d.status.name, 'rejection_reason': d.rejectionReason,
+        'file_url': d.fileUrl,
+        'side': d.side,
+        'uploaded_at_iso': d.uploadedAtIso,
       };
 
-  static StaffDocument decodeDocument(Map<String, dynamic> json) => StaffDocument(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        type: json['type'] as String,
-        uploadedAt: json['uploaded_at'] as String,
-        status: DocumentApprovalStatus.values.byName(json['status'] as String),
-        rejectionReason: json['rejection_reason'] as String?,
-      );
+  /// Reads both GET /staff/documents items — camelCase, no `name`, a
+  /// display status such as "Pending Verification", `rejectionRemark` — and
+  /// the snake_case shape [encodeDocument] caches.
+  static StaffDocument decodeDocument(Map<String, dynamic> json) {
+    final type = json['type']?.toString() ?? 'Document';
+    final uploaded = (json['uploaded_at'] ?? json['uploadedAt'])?.toString();
+    final name = (json['name'] ?? json['documentName'] ?? type).toString();
+    return StaffDocument(
+      id: json['id'].toString(),
+      name: name,
+      side: decodeDocumentSide(json['side']?.toString() ?? name),
+      uploadedAtIso: (json['uploaded_at_iso'] ?? json['uploadedAt'])?.toString(),
+      type: type,
+      uploadedAt: DateFormatter.day(uploaded),
+      status: decodeDocumentStatus(json['status']?.toString()),
+      rejectionReason: (json['rejection_reason'] ?? json['rejectionRemark'] ?? json['rejectionReason'])?.toString(),
+      fileUrl: (json['file_url'] ?? json['previewUrl'] ?? json['downloadUrl'])?.toString(),
+    );
+  }
+
+  /// "front"/"back" anywhere in a side or name ("Aadhaar Card - Back").
+  static String? decodeDocumentSide(String? raw) {
+    final s = (raw ?? '').toLowerCase();
+    if (s.contains('back')) return DocumentSide.back;
+    if (s.contains('front')) return DocumentSide.front;
+    return null;
+  }
+
+  /// "Pending Verification" / "Verified" / "Approved" / "Rejected" (any
+  /// case), or the enum name.
+  static DocumentApprovalStatus decodeDocumentStatus(String? raw) {
+    final s = (raw ?? '').toLowerCase();
+    if (s.contains('reject')) return DocumentApprovalStatus.rejected;
+    if (s.contains('pending') || s.contains('review') || s.isEmpty) return DocumentApprovalStatus.pending;
+    if (s.contains('approv') || s.contains('verif')) return DocumentApprovalStatus.approved;
+    return DocumentApprovalStatus.pending;
+  }
 
   // ── Attendance ── (matches GET /staff/attendance/history `history[]` item
   // exactly — snake_case check_in/check_out, lowercase status)
@@ -789,7 +822,8 @@ class StaffDocumentsPageDto {
   final int total;
 
   factory StaffDocumentsPageDto.fromJson(Map<String, dynamic> json) {
-    final items = (json['items'] as List<dynamic>? ?? [])
+    // The server sends the list as `documents`; `items` kept for safety.
+    final items = (json['documents'] as List<dynamic>? ?? json['items'] as List<dynamic>? ?? [])
         .map((e) => StaffDtoCodec.decodeDocument(e as Map<String, dynamic>))
         .toList();
     return StaffDocumentsPageDto(

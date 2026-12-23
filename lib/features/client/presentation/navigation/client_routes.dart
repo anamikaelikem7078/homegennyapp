@@ -28,6 +28,38 @@ abstract final class ClientRoutes {
   static const String confirmDays = '/client/attendance/confirm';
   static const String musterRoll = '/client/attendance/muster-roll';
 
+  /// Weekly / monthly approval cards. `?period=week&from=YYYY-MM-DD` or
+  /// `?period=month&month=YYYY-MM`; without them the last finished week.
+  static const String attendanceApproval = '/client/attendance/approval';
+  static String attendanceApprovalFor({required bool month, String? anchor}) {
+    final q = <String, String>{
+      'period': month ? 'month' : 'week',
+      if (anchor != null && anchor.isNotEmpty) (month ? 'month' : 'from'): anchor,
+    };
+    return Uri(path: attendanceApproval, queryParameters: q).toString();
+  }
+
+  /// Where an attendance-approval notification opens
+  /// (`ATTENDANCE_WEEK_READY`, `ATTENDANCE_MONTH_READY`,
+  /// `ATTENDANCE_APPROVAL_REMINDER`, `ATTENDANCE_APPROVED_BY_RM`), from its
+  /// `payload { period, from, to, placement_ids }`. Null for other templates.
+  static String? attendanceApprovalForNotification(String template, Map<String, dynamic> payload) {
+    const templates = {
+      'ATTENDANCE_WEEK_READY',
+      'ATTENDANCE_MONTH_READY',
+      'ATTENDANCE_APPROVAL_REMINDER',
+      'ATTENDANCE_APPROVED_BY_RM',
+    };
+    if (!templates.contains(template)) return null;
+    final period = '${payload['period'] ?? ''}'.toUpperCase();
+    final month = template == 'ATTENDANCE_MONTH_READY' || period == 'MONTH';
+    final from = payload['from'] is String ? payload['from'] as String : null;
+    if (month) {
+      return attendanceApprovalFor(month: true, anchor: from != null && from.length >= 7 ? from.substring(0, 7) : null);
+    }
+    return attendanceApprovalFor(month: false, anchor: from);
+  }
+
   // Payments
   static const String invoice = '/client/payments/invoice';
   static const String paymentHistory = '/client/payments/history';
@@ -66,6 +98,7 @@ abstract final class ClientRoutes {
   static const String address = '/client/profile/address';
   static const String paymentDetails = '/client/profile/payment-details';
   static const String settings = '/client/settings';
+  static const String help = '/client/help';
 
   static const List<String> tabRoutes = [
     dashboard,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:firebase_core/firebase_core.dart';
@@ -50,6 +51,22 @@ String? carePushRoute(Map<String, dynamic> data, UserRole? role) {
   final pid = '${data['placement_id'] ?? ''}';
   final isStaff = role == UserRole.staff;
   final isClient = role == UserRole.client;
+  if (isClient) {
+    // Weekly / monthly attendance approval. The payload may come flat in
+    // `data` or as a JSON string under `data.payload`.
+    var payload = data;
+    final raw = data['payload'];
+    if (raw is String && raw.trim().startsWith('{')) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) payload = {...data, ...Map<String, dynamic>.from(decoded)};
+      } catch (_) {}
+    } else if (raw is Map) {
+      payload = {...data, ...Map<String, dynamic>.from(raw)};
+    }
+    final approval = ClientRoutes.attendanceApprovalForNotification(template, payload);
+    if (approval != null) return approval;
+  }
   return switch (template) {
     'CARE_TASK_REMINDER' when isStaff => StaffRoutes.careToday,
     'CARE_PLAN_UPDATED' when isStaff && pid.isNotEmpty => StaffRoutes.carePlan(pid),

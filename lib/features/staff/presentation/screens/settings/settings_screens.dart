@@ -8,6 +8,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../../common/presentation/providers/auth_provider.dart';
 import '../../../../../core/di/injection.dart';
 import '../../../../../core/extensions/context_extensions.dart';
+import '../../../../../core/legal/legal_models.dart';
+import '../../../../../core/legal/legal_screens.dart' show openLegalDocument;
 import '../../../../../core/localization/locale_provider.dart';
 import '../../../../../core/presentation/screens/app_settings_screens.dart';
 import '../../../../../core/router/app_routes.dart';
@@ -128,6 +130,19 @@ class StaffSettingsScreen extends ConsumerWidget {
           title: 'Help & support',
           subtitle: 'Chat, call or read FAQs',
           onTap: () => context.push(StaffRoutes.help),
+        ),
+        const DsSection('Legal'),
+        DsListCard(
+          icon: Icons.gavel_rounded,
+          title: 'Terms & Conditions',
+          subtitle: 'The terms for HomeGenny staff',
+          onTap: () => openLegalDocument(context, LegalDocType.staffTerms),
+        ),
+        DsListCard(
+          icon: Icons.privacy_tip_rounded,
+          title: 'Privacy Policy',
+          subtitle: 'How we use and protect your data',
+          onTap: () => openLegalDocument(context, LegalDocType.privacy),
         ),
       ],
     );
