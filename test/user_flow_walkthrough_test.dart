@@ -538,6 +538,8 @@ void main() {
     await w.shot('settings');
     await w.goTo('/client/profile');
     await w.shot('profile');
+    await w.tapOr('Help Center', '/client/help');
+    await w.shot('help');
     await _finish(w);
   });
 

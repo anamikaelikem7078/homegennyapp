@@ -499,6 +499,18 @@ class StaffLocalDataSource extends BaseLocalDataSource {
     return list?.map(StaffDtoCodec.decodeDocument).toList();
   }
 
+  // Front/back of two-sided documents by id, remembered at upload because
+  // the server's list doesn't say which side a file is.
+  static const _documentSidesKey = 'staff_document_sides';
+
+  Map<String, String> getDocumentSides() => {
+        for (final e in (getJson(_documentSidesKey) ?? const {}).entries)
+          if (e.value is String) e.key: e.value as String,
+      };
+
+  Future<void> saveDocumentSide(String id, String side) =>
+      saveJson(_documentSidesKey, {...getDocumentSides(), id: side});
+
   Future<void> cachePipeline(List<PipelineStage> stages) => saveJsonList(
         StorageKeys.staffPipeline,
         StaffDtoCodec.encodeList(stages, StaffDtoCodec.encodePipelineStage),

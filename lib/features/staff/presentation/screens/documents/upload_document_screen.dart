@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../../design_system/design_system.dart';
+import '../../../domain/models/staff_models.dart';
 import '../../navigation/staff_routes.dart';
 import '../../providers/staff_providers.dart';
 
@@ -133,8 +134,12 @@ class StaffUploadDocumentScreen extends ConsumerStatefulWidget {
 class _StaffUploadDocumentScreenState extends ConsumerState<StaffUploadDocumentScreen> {
   final _nameController = TextEditingController();
   String? _documentType;
-  List<PlatformFile> _pickedFiles = [];
+  List<PlatformFile> _pickedFiles = []; // the file, or the front side
+  List<PlatformFile> _backFiles = []; // back side of a two-sided document
   bool _isSubmitting = false;
+  bool _frontUploaded = false; // the back failed after the front went in
+
+  bool get _twoSided => _documentType != null && isTwoSidedDocument(_documentType!);
 
   // Must match the backend's canonical document type strings exactly (see
   // DocumentsService.getMandatoryDocumentTypes / homegenny's DOC_TYPE_TO_API)
@@ -161,15 +166,48 @@ class _StaffUploadDocumentScreenState extends ConsumerState<StaffUploadDocumentS
       context.showDsSnackBar('Please select a document type', type: DsSnackBarType.warning);
       return;
     }
-    if (_pickedFiles.isEmpty) {
-      context.showDsSnackBar('Please select a document to upload', type: DsSnackBarType.warning);
+    if ((_pickedFiles.isEmpty && !_frontUploaded) || (_twoSided && _backFiles.isEmpty)) {
+      context.showDsSnackBar(
+        _twoSided ? 'Please add both the front and the back' : 'Please select a document to upload',
+        type: DsSnackBarType.warning,
+      );
       return;
     }
-    final file = _pickedFiles.first;
-    final name = _nameController.text.trim().isNotEmpty ? _nameController.text.trim() : _documentType!;
-
+    final type = _documentType!;
+    final repo = ref.read(staffRepositoryProvider);
     setState(() => _isSubmitting = true);
-    final result = await ref.read(staffRepositoryProvider).uploadDocument(name, _documentType!, file);
+
+    if (_twoSided) {
+      // Front first, so it is the older of the two (see documentSideLabels).
+      if (!_frontUploaded) {
+        final front = await repo.uploadDocument('$type - ${DocumentSide.front}', type, _pickedFiles.first, side: DocumentSide.front);
+        if (!mounted) return;
+        if (front.isFailure) {
+          setState(() => _isSubmitting = false);
+          context.showDsSnackBar('Front not uploaded: ${front.failureOrNull!.message}', type: DsSnackBarType.error);
+          return;
+        }
+        _frontUploaded = true;
+      }
+      final back = await repo.uploadDocument('$type - ${DocumentSide.back}', type, _backFiles.first, side: DocumentSide.back);
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      ref.invalidate(staffDocumentsProvider);
+      if (back.isFailure) {
+        // The front is in: stay here so Upload sends only the back.
+        context.showDsSnackBar(
+          'Front uploaded, but the back failed: ${back.failureOrNull!.message}. Tap Upload to try the back again.',
+          type: DsSnackBarType.error,
+        );
+        return;
+      }
+      context.showDsSnackBar('$type front and back uploaded', type: DsSnackBarType.success);
+      context.go(StaffRoutes.documents);
+      return;
+    }
+
+    final name = _nameController.text.trim().isNotEmpty ? _nameController.text.trim() : type;
+    final result = await repo.uploadDocument(name, type, _pickedFiles.first);
     if (!mounted) return;
     setState(() => _isSubmitting = false);
     result.fold(
@@ -187,9 +225,16 @@ class _StaffUploadDocumentScreenState extends ConsumerState<StaffUploadDocumentS
     if (files != null && mounted) setState(() => _pickedFiles = files);
   }
 
+  Future<void> _pickBack() async {
+    final files = await pickStaffDocument(context);
+    if (files != null && mounted) setState(() => _backFiles = files);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final ready = _documentType != null && _pickedFiles.isNotEmpty;
+    final ready = _documentType != null &&
+        (_pickedFiles.isNotEmpty || (_twoSided && _frontUploaded)) &&
+        (!_twoSided || _backFiles.isNotEmpty);
 
     return DsPage(
       title: 'Upload document',
@@ -216,20 +261,43 @@ class _StaffUploadDocumentScreenState extends ConsumerState<StaffUploadDocumentS
               ),
           ],
         ),
-        const DsSection('2. Name'),
-        DsLabeledField(
-          label: 'Document name',
-          optional: true,
-          controller: _nameController,
-          icon: Icons.edit_rounded,
-          hint: 'e.g. Aadhaar Card front',
-        ),
-        const DsSection('3. File'),
-        StaffFileDropBox(
-          file: _pickedFiles.isEmpty ? null : _pickedFiles.first,
-          onTap: _pickFile,
-          onClear: () => setState(() => _pickedFiles = []),
-        ),
+        if (_twoSided) ...[
+          const DsSection('2. Front side'),
+          if (_frontUploaded)
+            const DsNote(tone: DsNoteTone.success, title: 'Front uploaded', text: 'Now add the back side.')
+          else
+          StaffFileDropBox(
+            file: _pickedFiles.isEmpty ? null : _pickedFiles.first,
+            onTap: _pickFile,
+            onClear: () => setState(() => _pickedFiles = []),
+          ),
+          const DsSection('3. Back side'),
+          StaffFileDropBox(
+            file: _backFiles.isEmpty ? null : _backFiles.first,
+            onTap: _pickBack,
+            onClear: () => setState(() => _backFiles = []),
+          ),
+          const SizedBox(height: 12),
+          const DsNote(
+            title: 'Both sides needed',
+            text: 'Take a clear photo of the front (with your photo) and the back (with your address).',
+          ),
+        ] else ...[
+          const DsSection('2. Name'),
+          DsLabeledField(
+            label: 'Document name',
+            optional: true,
+            controller: _nameController,
+            icon: Icons.edit_rounded,
+            hint: 'e.g. PAN Card',
+          ),
+          const DsSection('3. File'),
+          StaffFileDropBox(
+            file: _pickedFiles.isEmpty ? null : _pickedFiles.first,
+            onTap: _pickFile,
+            onClear: () => setState(() => _pickedFiles = []),
+          ),
+        ],
         const SizedBox(height: 16),
         const DsNote(
           tone: DsNoteTone.success,

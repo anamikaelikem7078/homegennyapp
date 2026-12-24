@@ -42,6 +42,7 @@ class StaffDocumentsScreen extends ConsumerWidget {
           final approved = count(DocumentApprovalStatus.approved);
           final pending = count(DocumentApprovalStatus.pending);
           final rejected = count(DocumentApprovalStatus.rejected);
+          final sides = documentSideLabels(list);
           return [
             DsGradientCard(
               child: Row(
@@ -120,7 +121,7 @@ class StaffDocumentsScreen extends ConsumerWidget {
               )
             else
               for (var i = 0; i < list.length; i++)
-                _DocumentTile(document: list[i])
+                _DocumentTile(document: list[i], side: sides[list[i].id])
                     .animate(delay: (45 * i.clamp(0, 10)).ms)
                     .fadeIn(duration: 280.ms)
                     .slideX(begin: 0.05, end: 0),
@@ -137,8 +138,11 @@ class StaffDocumentsScreen extends ConsumerWidget {
 }
 
 class _DocumentTile extends StatelessWidget {
-  const _DocumentTile({required this.document});
+  const _DocumentTile({required this.document, this.side});
   final StaffDocument document;
+
+  /// Front / Back of a two-sided document (Aadhaar).
+  final String? side;
 
   @override
   Widget build(BuildContext context) {
@@ -168,7 +172,7 @@ class _DocumentTile extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            document.name,
+                            side != null ? '${document.type} · $side' : document.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.plusJakartaSans(

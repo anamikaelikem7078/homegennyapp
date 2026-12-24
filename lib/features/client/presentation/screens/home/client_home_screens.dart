@@ -17,6 +17,7 @@ import '../../../../../core/router/app_routes.dart';
 import '../../../../../core/utils/currency_formatter.dart';
 import '../../../../../core/presentation/async_value_widget.dart';
 import '../../../../../core/extensions/context_extensions.dart';
+import '../../../domain/models/attendance_card_models.dart';
 import '../../../domain/models/client_models.dart';
 import '../../../domain/models/client_snapshot.dart';
 import '../../../domain/models/staff_request_models.dart';
@@ -89,6 +90,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> with Widget
         ..invalidate(clientAttendanceHistoryProvider)
         ..invalidate(clientStaffRequestsProvider)
         ..invalidate(clientPendingApprovalsProvider)
+        ..invalidate(pendingAttendanceCardsProvider)
         ..invalidate(clientNotificationsProvider);
     }
 
@@ -366,17 +368,27 @@ class _AttentionSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final open = (ref.watch(clientStaffRequestsProvider).valueOrNull ?? const <StaffRequest>[]).where((r) => r.isOpen).toList();
     final toChoose = open.where((r) => r.canChoose).fold<int>(0, (sum, r) => sum + r.shortlistedCount);
-    final toConfirm = ref.watch(clientPendingApprovalsProvider).valueOrNull?.pendingCount ?? 0;
+    // Weekly / monthly attendance waiting for the family's approval (last 4
+    // weeks, last 2 months). Opens on the first period with something to do.
+    final toApprove = ref.watch(pendingAttendanceCardsProvider).valueOrNull;
+    final firstPending = toApprove?.firstPending?.period;
 
     final items = <Widget>[
-      if (toConfirm > 0)
+      if ((toApprove?.total ?? 0) > 0)
         _AttentionTile(
           color: AppColors.warning,
           icon: Icons.fact_check_rounded,
-          title: toConfirm == 1 ? '1 day to confirm' : '$toConfirm days to confirm',
-          subtitle: 'Check the days your staff marked',
-          cta: 'Confirm',
-          onTap: () => context.push(ClientRoutes.confirmDays),
+          title: 'Approve attendance (${toApprove!.total})',
+          subtitle: firstPending?.label.isNotEmpty == true ? firstPending!.label : 'Check your staff\'s week or month',
+          cta: 'Approve',
+          onTap: () => context.push(
+            firstPending == null
+                ? ClientRoutes.attendanceApproval
+                : ClientRoutes.attendanceApprovalFor(
+                    month: firstPending.type == CardPeriodType.month,
+                    anchor: firstPending.anchor,
+                  ),
+          ),
         ),
       if (data.pendingInvoicesCount > 0)
         _AttentionTile(
@@ -833,7 +845,9 @@ class _QuickActionsGrid extends StatelessWidget {
       (Icons.report_problem_rounded, 'Complaint', AppColors.error, () => context.push(ClientRoutes.complaintRaise)),
       if (hasCook) (Icons.tune_rounded, 'Food profile', const Color(0xFFD97706), () => context.push(ClientRoutes.foodProfile)),
       (Icons.assignment_ind_rounded, 'My requests', const Color(0xFF0891B2), () => context.push(ClientRoutes.staffRequests)),
-      (Icons.fact_check_rounded, 'Confirm days', const Color(0xFF0D9488), () => context.push(ClientRoutes.confirmDays)),
+      // One way to agree attendance: the week/month Approve cards (the daily
+      // Confirm days screen is still reached from its notifications).
+      (Icons.fact_check_rounded, 'Approve attendance', const Color(0xFF0D9488), () => context.push(ClientRoutes.attendanceApproval)),
     ];
 
     return Container(
@@ -1145,9 +1159,9 @@ class ClientAttendanceSummaryScreen extends ConsumerWidget {
                 DsListCard(
                   margin: EdgeInsets.zero,
                   icon: Icons.fact_check_rounded,
-                  title: 'Confirm days',
-                  subtitle: 'Confirm or question marked days',
-                  onTap: () => context.push(ClientRoutes.confirmDays),
+                  title: 'Attendance approval',
+                  subtitle: 'Approve each week and month',
+                  onTap: () => context.push(ClientRoutes.attendanceApproval),
                 ),
                 DsListCard(
                   margin: EdgeInsets.zero,

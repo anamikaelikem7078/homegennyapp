@@ -1,5 +1,6 @@
 import '../../../../core/config/app_config.dart';
 import '../../../../core/data/repository_executor.dart';
+import '../../../../core/exceptions/failures.dart';
 import '../../../../core/utils/result.dart';
 import '../../domain/models/client_models.dart';
 import '../../domain/models/client_snapshot.dart';
@@ -247,16 +248,25 @@ class ClientRepositoryImpl implements ClientRepository {
         dummy: () => _dummy.updateProfile(fields),
       );
 
+  /// The server has no payment endpoint yet, so only demo mode can "pay".
+  /// Live builds must not fall through to the dummy (the executor does that
+  /// when there is no remote) — it reported "Payment successful" while no
+  /// money moved and the invoice stayed unpaid.
   @override
   Future<Result<void>> makeDemoPayment(
     String invoiceId,
     double amount,
     String method,
-  ) => _executor.mutateVoid(
-    dummy: () async {
-      await _dummy.makeDemoPayment(invoiceId, amount, method);
-    },
-  );
+  ) async {
+    if (!AppConfig.useDummyApi) {
+      return const Error(ValidationFailure(message: kPaymentUnavailableMessage));
+    }
+    return _executor.mutateVoid(
+      dummy: () async {
+        await _dummy.makeDemoPayment(invoiceId, amount, method);
+      },
+    );
+  }
 
   // ── Staff requests ── (live only: no cache or dummy, the status moves
   // under the client's feet as the RM works on it)

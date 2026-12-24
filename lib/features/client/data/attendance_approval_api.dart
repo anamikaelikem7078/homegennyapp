@@ -5,10 +5,12 @@ import '../../../core/exceptions/exception_handler.dart';
 import '../../../core/network/api_service.dart';
 import '../../../core/utils/result.dart';
 import '../domain/models/attendance_approval_models.dart';
+import '../domain/models/attendance_card_models.dart';
 
-/// Client attendance confirmation (`/client/attendance/approvals`,
-/// `/approve`, `/{id}/dispute`) and the monthly muster roll
-/// (`/client/muster-rolls`).
+/// Client attendance confirmation: the weekly / monthly approval cards
+/// (`/client/attendance/cards`), the older per-day APIs
+/// (`/client/attendance/approvals`, `/approve`, `/{id}/dispute` — still
+/// working) and the monthly muster roll (`/client/muster-rolls`).
 class AttendanceApprovalApi extends BaseRemoteDataSource {
   AttendanceApprovalApi(super.dio);
 
@@ -53,6 +55,37 @@ class AttendanceApprovalApi extends BaseRemoteDataSource {
   /// Form XVI as HTML (A4 landscape).
   Future<Result<String>> musterRollHtml(int month, int year) =>
       _guard(() => getText('/client/muster-rolls/print', queryParameters: {'month': month, 'year': year}));
+
+  // ── Weekly / monthly approval cards ──
+
+  /// `GET /client/attendance/cards`. No anchor: the last finished week /
+  /// month. A week anchor is any day of it (YYYY-MM-DD), a month YYYY-MM.
+  Future<Result<AttendanceCardsPage>> cards(CardsQuery q) => _guard(() async => AttendanceCardsPage.fromJson(
+        await getJson('/client/attendance/cards', queryParameters: {
+          'period': q.type.query,
+          if (q.anchor != null && q.type == CardPeriodType.week) 'from': q.anchor,
+          if (q.anchor != null && q.type == CardPeriodType.month) 'month': q.anchor,
+        }),
+      ));
+
+  /// `GET /client/attendance/cards/pending` — for the Home banner.
+  Future<Result<PendingCardsSummary>> pendingCards() =>
+      _guard(() async => PendingCardsSummary.fromJson(await getJson('/client/attendance/cards/pending')));
+
+  /// Approves one staff member's week ([anchor] = its Monday) or month
+  /// ([anchor] = YYYY-MM). Safe to retry. Returns the updated card.
+  /// 409 `PERIOD_NOT_ENDED` / `DAY_DISPUTED`, 403 for a staff member not
+  /// placed with this client.
+  Future<Result<AttendanceCard>> approveCard({
+    required String placementId,
+    required CardPeriodType type,
+    required String anchor,
+  }) =>
+      _guard(() async => AttendanceCard.fromJson(await postJson('/client/attendance/cards/approve', data: {
+            'placement_id': placementId,
+            'period': type.query,
+            if (type == CardPeriodType.week) 'from': anchor else 'month': anchor,
+          })));
 
   /// Signs the month; also confirms every day of it still waiting.
   Future<Result<MusterSignResult>> sign(int month, int year, {required String name}) =>

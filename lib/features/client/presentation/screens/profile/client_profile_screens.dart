@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 import '../../../../../core/extensions/context_extensions.dart';
+import '../../../../../core/di/injection.dart';
 import '../../../../../core/localization/locale_provider.dart';
 import '../../../../../core/onboarding/city_fields.dart';
 import '../../../../../core/onboarding/onboarding_providers.dart';
@@ -16,6 +17,9 @@ import '../../../../../core/router/app_routes.dart';
 import '../../navigation/client_routes.dart';
 import '../../providers/client_providers.dart';
 import '../../widgets/map_pin_picker.dart';
+import '../help/client_help_screen.dart' show showLegalDocument;
+import '../../../../../core/legal/legal_models.dart';
+import '../../../../../core/legal/legal_screens.dart' show openLegalDocument;
 import '../../../../../core/theme/theme_provider.dart';
 import '../../../../../core/utils/validators.dart';
 import '../../../../../core/config/app_features.dart';
@@ -119,12 +123,17 @@ class ClientProfileTabScreen extends ConsumerWidget {
                   DsProfileMenuItem(
                     icon: Icons.support_agent_rounded,
                     title: l10n.helpCenter,
-                    onTap: () {},
+                    onTap: () => context.push(ClientRoutes.help),
+                  ),
+                  DsProfileMenuItem(
+                    icon: Icons.gavel_rounded,
+                    title: 'Terms & Conditions',
+                    onTap: () => openLegalDocument(context, LegalDocType.clientTerms),
                   ),
                   DsProfileMenuItem(
                     icon: Icons.privacy_tip_rounded,
                     title: l10n.privacyPolicy,
-                    onTap: () => openPrivacyPolicy(context),
+                    onTap: () => openLegalDocument(context, LegalDocType.privacy),
                   ),
                 ],
               ),
@@ -140,6 +149,11 @@ class ClientProfileTabScreen extends ConsumerWidget {
     );
   }
 }
+
+/// Back, or to the Profile tab when opened with nothing under it (a bare
+/// `pop()` then throws and the button does nothing).
+void _backToProfile(BuildContext context) =>
+    context.canPop() ? context.pop() : context.go(ClientRoutes.profile);
 
 /// Personal details.
 class ClientPersonalDetailsScreen extends ConsumerStatefulWidget {
@@ -189,7 +203,7 @@ class _ClientPersonalDetailsScreenState extends ConsumerState<ClientPersonalDeta
         ref.invalidate(clientProfileProvider);
         ref.invalidate(onboardingProvider);
         context.showDsSnackBar('Profile updated', type: DsSnackBarType.success);
-        context.pop();
+        _backToProfile(context);
       },
       onError: (f) => context.showDsSnackBar(f.message, type: DsSnackBarType.error),
     );
@@ -203,7 +217,7 @@ class _ClientPersonalDetailsScreenState extends ConsumerState<ClientPersonalDeta
     return DsPage(
       title: l10n.personalDetails,
       subtitle: l10n.profileManagement,
-      onBack: () => context.pop(),
+      onBack: () => _backToProfile(context),
       bottom: profile.hasValue
           ? DsGradientButton(
               label: l10n.saveChanges,
@@ -362,7 +376,7 @@ class _ClientAddressScreenState extends ConsumerState<ClientAddressScreen> {
         ref.invalidate(clientProfileProvider);
         ref.invalidate(onboardingProvider);
         context.showDsSnackBar('Address updated', type: DsSnackBarType.success);
-        context.pop();
+        _backToProfile(context);
       },
       onError: (f) => context.showDsSnackBar(f.message, type: DsSnackBarType.error),
     );
@@ -391,13 +405,13 @@ class _ClientAddressScreenState extends ConsumerState<ClientAddressScreen> {
     return DsPage(
       title: l10n.address,
       subtitle: l10n.primaryResidence,
-      onBack: () => context.pop(),
+      onBack: () => _backToProfile(context),
       bottom: profile.hasValue
           ? Row(
               children: [
                 Expanded(
                   flex: 2,
-                  child: DsOutlineButton(label: 'Discard', onPressed: () => context.pop()),
+                  child: DsOutlineButton(label: 'Discard', onPressed: () => _backToProfile(context)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -522,7 +536,7 @@ class ClientPaymentDetailsScreen extends ConsumerWidget {
     return DsPage(
       title: context.l10n.paymentDetails,
       subtitle: 'Secure your transactions',
-      onBack: () => context.pop(),
+      onBack: () => _backToProfile(context),
       onRefresh: () async => ref.invalidate(clientProfileProvider),
       body: dsAsyncBody(
         profile,
@@ -720,6 +734,33 @@ class _DetailLine extends StatelessWidget {
   }
 }
 
+/// The client's notification switches, kept on the device so they hold
+/// between visits (they used to reset every time Settings opened).
+class ClientNotificationPrefsNotifier extends StateNotifier<Map<String, bool>> {
+  ClientNotificationPrefsNotifier(this._ref) : super(defaults) {
+    final stored = _ref.read(hiveServiceProvider).getCache<Map<dynamic, dynamic>>(_key);
+    if (stored != null) {
+      state = {
+        ...defaults,
+        for (final e in stored.entries)
+          if (e.value is bool) e.key.toString(): e.value as bool,
+      };
+    }
+  }
+
+  static const _key = 'client_notification_prefs';
+  static const defaults = {'push': true, 'email': false, 'attendance': true};
+  final Ref _ref;
+
+  void set(String key, bool value) {
+    state = {...state, key: value};
+    _ref.read(hiveServiceProvider).saveCache(_key, state);
+  }
+}
+
+final clientNotificationPrefsProvider =
+    StateNotifierProvider<ClientNotificationPrefsNotifier, Map<String, bool>>(ClientNotificationPrefsNotifier.new);
+
 /// Settings screen (tab).
 class ClientSettingsScreen extends ConsumerStatefulWidget {
   const ClientSettingsScreen({super.key});
@@ -732,6 +773,11 @@ class _ClientSettingsScreenState extends ConsumerState<ClientSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final prefs = ref.watch(clientNotificationPrefsProvider);
+    final setPref = ref.read(clientNotificationPrefsProvider.notifier).set;
+    final pushOn = prefs['push']!;
+    final emailOn = prefs['email']!;
+    final attendanceOn = prefs['attendance']!;
     final themeMode = ref.watch(themeModeProvider);
     final isHindi = ref.watch(localeProvider).languageCode == 'hi';
     final features = context.features;
@@ -774,18 +820,9 @@ class _ClientSettingsScreenState extends ConsumerState<ClientSettingsScreen> {
         DsSection(l10n.legalPrivacy),
         _SettingsGroup(
           children: [
-            _SettingRow(
-              icon: Icons.privacy_tip_rounded,
-              title: l10n.privacyPolicy,
-              subtitle: l10n.privacyPolicyDesc,
-              onTap: () => openPrivacyPolicy(context),
-            ),
-            _SettingRow(
-              icon: Icons.description_rounded,
-              title: l10n.licenses,
-              subtitle: l10n.licensesDesc,
-              onTap: () => showLicensePage(context: context, applicationName: 'HomeGenny'),
-            ),
+            _SettingRow(icon: Icons.privacy_tip_rounded, title: l10n.privacyPolicy, subtitle: l10n.privacyPolicyDesc, onTap: () => openLegalDocument(context, LegalDocType.privacy)),
+            _SettingRow(icon: Icons.gavel_rounded, title: 'Terms & Conditions', subtitle: l10n.termsOfServiceDesc, onTap: () => openLegalDocument(context, LegalDocType.clientTerms)),
+            _SettingRow(icon: Icons.description_rounded, title: l10n.licenses, subtitle: l10n.licensesDesc, onTap: () => showLicensePage(context: context, applicationName: 'HomeGenny')),
           ],
         ),
         const SizedBox(height: 22),

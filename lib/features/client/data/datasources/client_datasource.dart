@@ -1,13 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:uuid/uuid.dart';
-import '../../../../common/domain/models/placement_entity.dart';
-import '../../../../common/domain/models/attendance_entity.dart';
-import '../../../../common/domain/models/invoice_entity.dart';
-import '../../../../common/domain/models/payment_entity.dart';
-import '../../../../common/domain/models/complaint_entity.dart';
-import '../../../../common/domain/models/replacement_request_entity.dart';
-import '../../../../common/domain/models/notification_entity.dart';
-import '../../../../common/domain/models/client_entity.dart';
 
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/constants/storage_keys.dart';

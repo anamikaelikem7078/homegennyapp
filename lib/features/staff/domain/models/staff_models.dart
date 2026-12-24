@@ -54,6 +54,9 @@ class StaffDocument {
     required this.uploadedAt,
     required this.status,
     this.rejectionReason,
+    this.fileUrl,
+    this.side,
+    this.uploadedAtIso,
   });
 
   final String id;
@@ -62,6 +65,66 @@ class StaffDocument {
   final String uploadedAt;
   final DocumentApprovalStatus status;
   final String? rejectionReason;
+
+  /// Where the uploaded file can be fetched (the server's `previewUrl`, else
+  /// `downloadUrl`) — a path on our API, so it needs the bearer token.
+  final String? fileUrl;
+
+  /// [DocumentSide.front] / [DocumentSide.back] for two-sided documents
+  /// (Aadhaar), when known: from the server, or remembered on this device
+  /// at upload. See [documentSideLabels] for the fallback.
+  final String? side;
+
+  /// The raw upload time, to order the sides when [side] is unknown.
+  final String? uploadedAtIso;
+
+  StaffDocument copyWith({String? side}) => StaffDocument(
+        id: id, name: name, type: type, uploadedAt: uploadedAt, status: status,
+        rejectionReason: rejectionReason, fileUrl: fileUrl,
+        side: side ?? this.side, uploadedAtIso: uploadedAtIso,
+      );
+}
+
+/// Sides of a two-sided document.
+abstract final class DocumentSide {
+  static const front = 'Front';
+  static const back = 'Back';
+}
+
+/// Document types uploaded as a front and a back (kept as two documents of
+/// the same type, which is what the verification checks look for).
+const kTwoSidedDocumentTypes = {'Aadhaar Card'};
+
+bool isTwoSidedDocument(String type) => kTwoSidedDocumentTypes.contains(type);
+
+/// "Front" / "Back" for each two-sided document in [docs], by id. A known
+/// [StaffDocument.side] wins; the rest are ordered by upload time, oldest
+/// first, and take the sides not already used (the app uploads the front
+/// first).
+Map<String, String> documentSideLabels(List<StaffDocument> docs) {
+  final labels = <String, String>{};
+  for (final type in kTwoSidedDocumentTypes) {
+    final ofType = docs.where((d) => d.type == type).toList()
+      ..sort((a, b) => (a.uploadedAtIso ?? '').compareTo(b.uploadedAtIso ?? ''));
+    final unknown = <StaffDocument>[];
+    for (final d in ofType) {
+      if (d.side != null) {
+        labels[d.id] = d.side!;
+      } else {
+        unknown.add(d);
+      }
+    }
+    for (var i = 0; i < unknown.length; i++) {
+      final used = labels.values.toSet();
+      final next = !used.contains(DocumentSide.front)
+          ? DocumentSide.front
+          : !used.contains(DocumentSide.back)
+              ? DocumentSide.back
+              : (i.isEven ? DocumentSide.front : DocumentSide.back);
+      labels[unknown[i].id] = next;
+    }
+  }
+  return labels;
 }
 
 /// Training material type — matches the backend's uppercase enum exactly.

@@ -27,6 +27,6 @@ void main() {
       'id': 'x', 'name': 'Aadhaar', 'type': 'aadhaar', 'uploaded_at': '2026-01-01', 'status': 'pending',
     });
     expect(d.status, DocumentApprovalStatus.pending);
-    expect(d.uploadedAt, '2026-01-01');
+    expect(d.uploadedAt, '1 Jan 2026'); // shown as a readable date
   });
 }

@@ -167,10 +167,13 @@ final staffAttendanceHistoryProvider =
   );
 });
 
+/// This month's attendance (was hard-coded to "July 2024").
 final staffMonthlyAttendanceProvider =
     FutureProvider<MonthlyAttendance>((ref) async {
+  final now = DateTime.now();
+  final month = '${now.year}-${now.month.toString().padLeft(2, '0')}';
   final result =
-      await ref.watch(staffRepositoryProvider).getMonthlyAttendance('July 2024');
+      await ref.watch(staffRepositoryProvider).getMonthlyAttendance(month);
   return result.fold(
     onSuccess: (data) => data,
     onError: (f) => throw Exception(f.message),

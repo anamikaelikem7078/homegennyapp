@@ -44,7 +44,7 @@ class _ClientNotificationsTabScreenState extends ConsumerState<ClientNotificatio
     return DsPage(
       title: 'Notifications',
       subtitle: 'Keep track of your home\'s heartbeat',
-      onBack: () => context.pop(),
+      onBack: () => context.canPop() ? context.pop() : context.go(ClientRoutes.dashboard),
       onRefresh: () async => ref.invalidate(clientNotificationsProvider),
       body: dsAsyncBody(
         notifications,
@@ -134,7 +134,10 @@ class _ClientNotificationsTabScreenState extends ConsumerState<ClientNotificatio
                     // "Booking confirmed" (STAFF_REQUEST_CONFIRMED) and the
                     // other staff-request updates open the request.
                     final type = shown[i].type;
-                    if (template == 'ATTENDANCE_CONFIRM' || type == 'ATTENDANCE_CONFIRM') {
+                    final approvalRoute = ClientRoutes.attendanceApprovalForNotification(template, shown[i].payload);
+                    if (approvalRoute != null) {
+                      context.push(approvalRoute);
+                    } else if (template == 'ATTENDANCE_CONFIRM' || type == 'ATTENDANCE_CONFIRM') {
                       context.push(ClientRoutes.confirmDays);
                     } else if (template == 'ATTENDANCE_RESOLVED' || type == 'ATTENDANCE_RESOLVED') {
                       context.push('${ClientRoutes.confirmDays}?status=ALL');

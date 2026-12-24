@@ -83,44 +83,93 @@ class StaffRepositoryImpl implements StaffRepository {
       _executor.mutate(remote: () => _remote.submitProfile(fields));
 
   @override
-  Future<Result<List<StaffDocument>>> getDocuments() => _executor.fetch(
-        remote: _remote.getDocuments,
-        cache: _local.cacheDocuments,
-        local: () async => _local.getDocuments(),
-        dummy: _dummy.getDocuments,
-      );
+  Future<Result<List<StaffDocument>>> getDocuments() async {
+    final result = await _executor.fetch(
+      remote: _remote.getDocuments,
+      cache: _local.cacheDocuments,
+      local: () async => _local.getDocuments(),
+      dummy: _dummy.getDocuments,
+    );
+    // Fill in the front/back this device remembers from the upload.
+    final sides = _local.getDocumentSides();
+    if (sides.isEmpty) return result;
+    return result.fold(
+      onSuccess: (docs) => Success([
+        for (final d in docs) d.side == null && sides[d.id] != null ? d.copyWith(side: sides[d.id]) : d,
+      ]),
+      onError: (f) => Error(f),
+    );
+  }
 
+  /// The id of the document an upload created, from whatever shape the
+  /// server answered with.
+  static String? _createdId(Map<String, dynamic> json) {
+    for (final m in [json, json['document'], json['data']]) {
+      if (m is Map && m['id'] != null) return m['id'].toString();
+    }
+    return null;
+  }
+
+  Future<void> _uploadLive(PlatformFile file, String name, String type, String? side) async {
+    final json = await _remote.uploadDocument(file: file, name: name, type: type);
+    final id = _createdId(json);
+    if (side != null && id != null) await _local.saveDocumentSide(id, side);
+  }
+
+  // There is no single-document endpoint: live builds pick it out of the
+  // list. (With only `dummy:` the executor served the demo document to live
+  // users too.)
   @override
   Future<Result<StaffDocument>> getDocument(String id) async {
     if (AppConfig.useDummyApi) return _executor.fetch(dummy: () => _dummy.getDocument(id));
-    // The server has no single-document endpoint: read it from the real list.
-    final list = await getDocuments();
-    return list.fold(
+    final result = await getDocuments();
+    return result.fold(
       onSuccess: (docs) {
         for (final d in docs) {
           if (d.id == id) return Success(d);
         }
-        return const Error(ServerFailure(message: 'This document was not found.'));
+        return const Error(ValidationFailure(message: 'This document was not found. Pull to refresh your documents.'));
       },
       onError: (f) => Error(f),
     );
   }
 
   @override
-  Future<Result<void>> uploadDocument(String name, String type, PlatformFile file) =>
+  Future<Result<void>> uploadDocument(String name, String type, PlatformFile file, {String? side}) =>
       _executor.mutateVoid(
-        remote: () async {
-          await _remote.uploadDocument(file: file, name: name, type: type);
-        },
+        remote: () => _uploadLive(file, name, type, side),
         dummy: () async {
           await _local.uploadDocument(name, type, file);
           await _dummy.uploadDocument(name, type, file);
         },
       );
 
+  // Live: the new file goes up through the normal upload, under the rejected
+  // document's name and type, so it lands in the same slot for review.
+  // (Previously only the file *name* reached a dummy, and live builds
+  // reported "re-uploaded" without sending anything.)
   @override
-  Future<Result<void>> reuploadDocument(String id, String name) =>
-      _executor.mutateVoid(dummy: () => _dummy.reuploadDocument(id, name));
+  Future<Result<void>> reuploadDocument(String id, PlatformFile file) async {
+    if (AppConfig.useDummyApi) {
+      return _executor.mutateVoid(dummy: () => _dummy.reuploadDocument(id, file.name));
+    }
+    final docs = await getDocuments();
+    final List<StaffDocument> list;
+    switch (docs) {
+      case Success(data: final l):
+        list = l;
+      case Error(failure: final f):
+        return Error(f);
+    }
+    final d = list.where((x) => x.id == id).firstOrNull;
+    if (d == null) {
+      return const Error(ValidationFailure(message: 'This document was not found. Pull to refresh your documents.'));
+    }
+    // The new file takes over the old one's side (Aadhaar front/back).
+    final side = isTwoSidedDocument(d.type) ? documentSideLabels(list)[d.id] : null;
+    final name = side == null ? d.name : '${d.type} - $side';
+    return _executor.mutateVoid(remote: () => _uploadLive(file, name, d.type, side));
+  }
 
   @override
   Future<Result<TrainingHome>> getTrainingHome() => _executor.fetch(
@@ -155,6 +204,13 @@ class StaffRepositoryImpl implements StaffRepository {
         remote: () => _remote.downloadMaterialBytes(viewUrl),
         dummy: () => _dummy.downloadMaterialBytes(viewUrl),
       );
+
+  // Same fetch as training files: our relative paths go through the
+  // authenticated client, absolute signed URLs without our token. Demo
+  // documents have no file, so there is no dummy.
+  @override
+  Future<Result<List<int>>> downloadDocumentFile(String fileUrl) =>
+      _executor.mutate(remote: () => _remote.downloadMaterialBytes(fileUrl));
 
   // The video-cert endpoints key everything on staff_applicants.id (checked
   // via phone-match ownership), which is a different id from the logged-in
@@ -251,9 +307,23 @@ class StaffRepositoryImpl implements StaffRepository {
         dummy: _dummy.getAgreement,
       );
 
+  // The live agreement is e-signed with the RM (an OTP sent to the staff's
+  // phone, POST /agreements/:id/sign from the RM app); there is no endpoint
+  // for a self-drawn signature. Live builds used to save it on the phone
+  // only and show "signed" while the server still said pending.
   @override
-  Future<Result<void>> signAgreement(String signature) =>
-      _executor.mutateVoid(dummy: () async { await _local.signAgreement(signature); await _dummy.signAgreement(signature); });
+  Future<Result<void>> signAgreement(String signature) async {
+    if (!AppConfig.useDummyApi) {
+      return const Error(ValidationFailure(
+        message: 'Your Relationship Manager signs the agreement with you: '
+            'they will send a one-time code to your phone. Please contact them to sign.',
+      ));
+    }
+    return _executor.mutateVoid(dummy: () async {
+      await _local.signAgreement(signature);
+      await _dummy.signAgreement(signature);
+    });
+  }
 
   @override
   Future<Result<DeploymentInfo>> getDeployment() => _executor.fetch(
@@ -321,9 +391,34 @@ class StaffRepositoryImpl implements StaffRepository {
         dummy: _dummy.getAttendanceHistory,
       );
 
+  /// [month] is `YYYY-MM`. Live builds count it from the attendance history
+  /// (there is no monthly endpoint); they used to show the demo month.
   @override
-  Future<Result<MonthlyAttendance>> getMonthlyAttendance(String month) =>
-      _executor.fetch(local: () async => await _local.getMonthlyAttendance(month), dummy: () => _dummy.getMonthlyAttendance(month));
+  Future<Result<MonthlyAttendance>> getMonthlyAttendance(String month) async {
+    if (AppConfig.useDummyApi) return _executor.fetch(dummy: () => _dummy.getMonthlyAttendance(month));
+    final result = await getAttendanceHistory();
+    return result.fold(
+      onSuccess: (history) => Success(monthlyFromHistory(history, month)),
+      onError: (f) => Error(f),
+    );
+  }
+
+  /// Days in [month] (`YYYY-MM`) by status. The history has no late or
+  /// leave status, so those stay 0; a day still in progress counts as
+  /// present.
+  static MonthlyAttendance monthlyFromHistory(List<AttendanceRecord> history, String month) {
+    final days = <String, String>{};
+    for (final r in history) {
+      if (r.date.startsWith(month)) days[r.date.substring(0, 10)] = r.status;
+    }
+    final present = days.values.where((s) => s == 'present' || s == 'in_progress').length;
+    final absent = days.values.where((s) => s == 'absent').length;
+    final parts = month.split('-');
+    const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    final m = parts.length == 2 ? int.tryParse(parts[1]) : null;
+    final label = m != null && m >= 1 && m <= 12 ? '${names[m - 1]} ${parts[0]}' : month;
+    return MonthlyAttendance(month: label, present: present, absent: absent, late: 0, leave: 0);
+  }
 
   @override
   Future<Result<SalarySummary>> getSalarySummary({SalaryPeriod? period}) => _executor.fetch(
@@ -409,6 +504,15 @@ class StaffRepositoryImpl implements StaffRepository {
       _executor.mutateVoid(remote: () => _remote.markNotificationRead(id), dummy: () => _dummy.markNotificationRead(id));
 
   @override
-  Future<Result<void>> updatePassword(String current, String newPassword) =>
-      _executor.mutateVoid(dummy: () => _dummy.updatePassword(current, newPassword));
+  // Staff sign in with an OTP; the server's change-password takes an OTP,
+  // not the current password, so this screen has nothing to call live.
+  // It used to report "Password updated" without changing anything.
+  Future<Result<void>> updatePassword(String current, String newPassword) async {
+    if (!AppConfig.useDummyApi) {
+      return const Error(ValidationFailure(
+        message: 'Staff accounts sign in with a one-time code sent to your phone, so there is no password to change.',
+      ));
+    }
+    return _executor.mutateVoid(dummy: () => _dummy.updatePassword(current, newPassword));
+  }
 }

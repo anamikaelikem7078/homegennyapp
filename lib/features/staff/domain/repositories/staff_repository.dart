@@ -16,13 +16,16 @@ abstract interface class StaffRepository {
   Future<Result<StaffProfileSubmitResult>> submitProfile(Map<String, dynamic> fields);
   Future<Result<List<StaffDocument>>> getDocuments();
   Future<Result<StaffDocument>> getDocument(String id);
-  Future<Result<void>> uploadDocument(String name, String type, PlatformFile file);
-  Future<Result<void>> reuploadDocument(String id, String name);
+  /// [side] is "Front"/"Back" for a two-sided document (Aadhaar).
+  Future<Result<void>> uploadDocument(String name, String type, PlatformFile file, {String? side});
+  Future<Result<void>> reuploadDocument(String id, PlatformFile file);
   Future<Result<TrainingHome>> getTrainingHome();
   Future<Result<QuizAttemptStart>> startQuiz(String quizId);
   Future<Result<QuizSubmitResult>> submitQuizAttempt(String attemptId, List<TrainingQuizAnswer> answers);
   Future<Result<QuizResultDetail>> getQuizResult(String attemptId);
   Future<Result<List<int>>> downloadTrainingMaterial(String viewUrl);
+  /// The bytes of an uploaded document ([StaffDocument.fileUrl]).
+  Future<Result<List<int>>> downloadDocumentFile(String fileUrl);
   Future<Result<List<VideoCertPrompt>>> getVideoCertPrompts();
   Future<Result<void>> uploadVideoCert(
     String promptId,

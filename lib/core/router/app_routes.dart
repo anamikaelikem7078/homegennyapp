@@ -24,6 +24,16 @@ abstract final class AppRoutes {
   static const String staffCompleteProfile = '/staff/complete-profile';
   static const String clientCompleteProfile = '/client/complete-profile';
 
+  /// "I agree and continue" (Terms + Privacy). `?next=` is where to go
+  /// after agreeing; without it the screen pops (or opens the home).
+  static const String consent = '/consent';
+  static String consentThen(String next) => '$consent?next=${Uri.encodeComponent(next)}';
+
+  /// One legal text: `/legal/client-terms`, `/legal/staff-terms`,
+  /// `/legal/privacy`. Readable signed in or not.
+  static const String legalPrefix = '/legal';
+  static String legal(String slug) => '$legalPrefix/$slug';
+
   static const List<String> authRoutes = [
     login,
     register,

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "435923019278",
+    "project_id": "homegenny",
+    "storage_bucket": "homegenny.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:435923019278:android:73f885e2811fb2eb3c3e5f",
+        "android_client_info": {
+          "package_name": "com.homegenny.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBoJLpPTFSdIhhku6r99AQvgOe__2IO1iM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

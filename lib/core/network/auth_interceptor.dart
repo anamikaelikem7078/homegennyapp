@@ -7,6 +7,8 @@ import '../auth/token_refresh_service.dart';
 import '../constants/api_constants.dart';
 import '../exceptions/app_exceptions.dart';
 import '../exceptions/exception_handler.dart';
+import '../legal/consent_gate_bus.dart';
+import '../legal/legal_models.dart';
 import '../onboarding/profile_gate_bus.dart';
 import '../network/network_info.dart';
 
@@ -156,8 +158,15 @@ class AuthInterceptor extends Interceptor {
     // 403 PROFILE_INCOMPLETE — let the app open the profile wizard.
     if (err.response?.statusCode == 403) {
       final data = err.response?.data;
-      if (ExceptionHandler.extractErrorCode(data) == 'PROFILE_INCOMPLETE') {
+      final code = ExceptionHandler.extractErrorCode(data);
+      if (code == 'PROFILE_INCOMPLETE') {
         ProfileGateBus.instance.notifyProfileIncomplete(ExceptionHandler.extractMissing(data));
+      } else if (code == 'CONSENT_REQUIRED') {
+        // The Terms / Privacy gate: a write by someone who hasn't agreed to
+        // the current versions. Reads keep working.
+        ConsentGateBus.instance.notifyConsentRequired(
+          ConsentItem.listFrom(ExceptionHandler.extractField(data, 'consent_required')),
+        );
       }
     }
 

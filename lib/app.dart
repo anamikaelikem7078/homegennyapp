@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'core/config/app_features.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -23,6 +24,7 @@ class HomeGennyApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
     final themeMode = ref.watch(themeModeProvider);
     final locale = ref.watch(localeProvider);
+    final features = ref.watch(appFeaturesProvider);
 
     // Logout, or another person signing in on the same phone: drop everything
     // the app held for the previous person (QA R14), and stop sharing their location.
@@ -44,8 +46,11 @@ class HomeGennyApp extends ConsumerWidget {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
-        themeMode: themeMode,
-        locale: locale,
+        // Dark mode is hidden until it is finished (D14): the app stays light
+        // even when the phone is in dark mode, unless the office turns the
+        // dark_theme switch on. Hindi likewise follows the hindi switch.
+        themeMode: features.darkTheme ? themeMode : ThemeMode.light,
+        locale: features.hindi ? locale : AppLocales.english,
         routerConfig: router,
         builder: (context, routerChild) => CarePushBinder(
           child: AppWrapper(child: routerChild ?? const SizedBox.shrink()),
